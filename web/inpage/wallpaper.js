@@ -29,18 +29,73 @@
   const SETTINGS_STYLE_ID = 'kimi-wallpaper-settings-style';
   const SETTINGS_SURFACE_SELECTOR = '.settings-dialog, .settings-tab-list';
   const FADE_LIST_SELECTOR = '.sm-picker__models';
+  const BAND_SCROLL_SELECTOR = '.settings-region .body';
+  const BAND_TOP_SELECTOR = '.re-page-head, .pf-head-sticky, .ap-top';
+  const BAND_FOOT_SELECTOR = '.re-foot, .pf-foot, .ap-foot';
+  const BAND_POP_CLASS = 'kw-band-pop';
+  const BAND_ROW_GAP = 12;
+  // Popover UA styles (border, padding, color, overflow) would change the
+  // band's box and text, so the pre-promotion values are pinned inline and
+  // restored on teardown.
+  const BAND_BOX_PROPS = [
+    'color',
+    'padding-top',
+    'padding-right',
+    'padding-bottom',
+    'padding-left',
+    'border-top-width',
+    'border-right-width',
+    'border-bottom-width',
+    'border-left-width',
+    'border-top-style',
+    'border-right-style',
+    'border-bottom-style',
+    'border-left-style',
+    'border-top-color',
+    'border-right-color',
+    'border-bottom-color',
+    'border-left-color',
+  ];
   const REFRESH_MS = 30_000;
-  const WALLPAPER_BUILD = '2026-11-26.2';
+  const WALLPAPER_BUILD = '2026-12-16.1';
+  const STATS_PANEL_ID = 'kimi-wallpaper-stats';
+  const STATS_URL = new URL('stats.json', ASSET_BASE).href;
+  const STATS_CREDENTIAL_KEY = 'kimi-web.server-credential';
+  const STATS_CLIENT_ID_KEY = 'kimi-web.client-id';
+  const STATS_BOOK_TOKENS = 65758;
+  const STATS_BOOK_COUNT_FACTOR = 2;
+  const STATS_BOOKS = [
+    { name: '了不起的盖茨比', tokens: STATS_BOOK_TOKENS },
+    { name: '小王子', tokens: 22000 },
+    { name: '老人与海', tokens: 36000 },
+    { name: '1984', tokens: 120000 },
+  ];
+  let statsLastBookName = '';
+  const STATS_HEAT_WEEKS = 30;
+  const STATS_PALETTE = [
+    '#62cfff',
+    '#4b9bff',
+    '#f45b9a',
+    '#7ed957',
+    '#7b6cff',
+    '#ffb454',
+    '#39d2c0',
+    '#d68cff',
+    '#ff7a7a',
+    '#9aa4b2',
+    '#6fb1d9',
+    '#e7c54a',
+  ];
 
   // Scoped-style attribute names used by Kimi Code's own settings UI. They are
   // read from the live dialog when it opens and only fall back to these values
   // if the markup is not rendered yet.
   const SCOPE_FALLBACK = {
-    shell: 'data-v-8884d5da',
-    row: 'data-v-546e584c',
-    seg: 'data-v-89d04b87',
-    toggle: 'data-v-a90ee7fe',
-    button: 'data-v-b94190a9',
+    shell: 'data-v-526468c3',
+    row: 'data-v-526468c3',
+    seg: 'data-v-bdc6200e',
+    toggle: 'data-v-a10cfc8a',
+    button: 'data-v-8e826006',
   };
 
   const PRESETS = {
@@ -98,6 +153,7 @@
     dim: 0.35,
     glass: 0.6,
     tips: true,
+    stats: true,
     customName: '',
   };
   const SETTING_KEYS = [
@@ -111,6 +167,7 @@
     'dim',
     'glass',
     'tips',
+    'stats',
     'customName',
   ];
 
@@ -176,7 +233,12 @@ html.kimi-wallpaper-on .ptt,
 html.kimi-wallpaper-on .pt-body,
 html.kimi-wallpaper-on .agent-panel,
 html.kimi-wallpaper-on .file-preview,
-html.kimi-wallpaper-on .fp-code {
+html.kimi-wallpaper-on .fp-code,
+html.kimi-wallpaper-on .changes-pane,
+html.kimi-wallpaper-on .session-admin,
+html.kimi-wallpaper-on .bp,
+html.kimi-wallpaper-on .cp,
+html.kimi-wallpaper-on .sc {
   background: transparent !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -228,18 +290,27 @@ html.kimi-wallpaper-on .ui-menu,
 html.kimi-wallpaper-on .ui-select__menu,
 html.kimi-wallpaper-on .mention-menu:not(.is-sheet),
 html.kimi-wallpaper-on .slash-menu:not(.is-sheet),
+html.kimi-wallpaper-on .code-more-menu,
 html.kimi-wallpaper-on .ws-panel {
   background: var(--kw-menu-surface, rgba(41, 41, 41, 0.82)) !important;
   backdrop-filter: blur(20px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.15) !important;
   border-color: var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
 }
-html.kimi-wallpaper-on .ui-dialog {
+html.kimi-wallpaper-on .ui-dialog,
+html.kimi-wallpaper-on .ui-dialog--grouped {
   background: color-mix(in srgb, #ffffff 10%, var(--kw-dialog-surface, rgba(41, 41, 41, 0.22))) !important;
   backdrop-filter: blur(28px) saturate(1.2) !important;
   -webkit-backdrop-filter: blur(28px) saturate(1.2) !important;
 }
 html.kimi-wallpaper-on .settings-dialog {
+  background: color-mix(in srgb, var(--color-bg, #121212) 52%, transparent) !important;
+  backdrop-filter: blur(28px) saturate(1.15) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.15) !important;
+}
+/* 1.6.0 renders the font preview inside the appearance page as an opaque
+   window; it sits on top of the settings glass and paints over the wallpaper. */
+html.kimi-wallpaper-on .fup-window {
   background: color-mix(in srgb, var(--color-bg, #121212) 52%, transparent) !important;
   backdrop-filter: blur(28px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(28px) saturate(1.15) !important;
@@ -252,8 +323,7 @@ html.kimi-wallpaper-on .ui-dialog__foot {
 /* Settings subpages pin their own header and footer bands to the scroll
    container and paint them with the opaque theme background. Left alone they
    cut the wallpaper into black strips, so they get the same glass surface as
-   the dialog chrome. The footer's offset shadow repeats --color-bg below the
-   band and has to go for the same reason. */
+   the dialog chrome and no shadow. */
 html.kimi-wallpaper-on .re-page-head,
 html.kimi-wallpaper-on .pf-head-sticky,
 html.kimi-wallpaper-on .ap-top,
@@ -264,11 +334,45 @@ html.kimi-wallpaper-on .ap-foot {
   border-color: var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
   box-shadow: none !important;
 }
+/* The bands are lifted into the top layer so the fade mask on .body cannot
+   reach them. There they are viewport-fixed and the script pins left, width and
+   top; these declarations undo the popover UA styles while the client's own
+   padding, border and font stay in charge. */
+html.kimi-wallpaper-on .kw-band-pop {
+  position: fixed !important;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0 !important;
+  overflow: visible !important;
+  max-width: none !important;
+}
+/* Rows fade to transparent at whichever end still has content beyond it, the
+   way .chat-scroll fades the chat, so the wallpaper shows through instead of a
+   dark strip. Only the promoted scroll container is masked. */
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'] {
+  -webkit-mask-image: none;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-image: none;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='top'] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 100%);
+}
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='bottom'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
+}
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='both'] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
+}
 html.kimi-wallpaper-on .ui-dialog__overlay {
   background: rgba(0, 0, 0, 0.22) !important;
 }
 html.kimi-wallpaper-on .settings-group,
-html.kimi-wallpaper-on .pu-group,
 html.kimi-wallpaper-on .sc-group,
 html.kimi-wallpaper-on .setting-card,
 html.kimi-wallpaper-on .pp-group,
@@ -276,7 +380,8 @@ html.kimi-wallpaper-on .rcp-group,
 html.kimi-wallpaper-on .rc-devices__list,
 html.kimi-wallpaper-on .rc-devices__empty,
 html.kimi-wallpaper-on .archive-empty,
-html.kimi-wallpaper-on .usage .card {
+html.kimi-wallpaper-on .usage .card,
+html.kimi-wallpaper-on .qcard {
   background: var(--kw-card-surface, rgba(41, 41, 41, 0.46)) !important;
   border: 1px solid var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
 }
@@ -373,26 +478,12 @@ html.kimi-wallpaper-on .composer-card {
   backdrop-filter: blur(18px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.15) !important;
 }
-html.kimi-wallpaper-on .newmsg-pill {
+html.kimi-wallpaper-on .jump-pill {
   background: color-mix(in srgb, #ffffff 8%, var(--kw-card-surface, rgba(41, 41, 41, 0.46))) !important;
   border: 1px solid color-mix(in srgb, #ffffff 18%, transparent) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
   backdrop-filter: blur(18px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.15) !important;
-}
-html.kimi-wallpaper-on .ntn-bubble {
-  background: color-mix(in srgb, #ffffff 8%, var(--kw-card-surface, rgba(41, 41, 41, 0.46))) !important;
-  border: 1px solid color-mix(in srgb, #ffffff 18%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(1.15) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.15) !important;
-}
-html.kimi-wallpaper-on .ntn-out,
-html.kimi-wallpaper-on .ntn-out-copy,
-html.kimi-wallpaper-on .ntn-raw-pre {
-  background: var(--kw-card-surface, rgba(41, 41, 41, 0.46)) !important;
-  border: 1px solid var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
-  backdrop-filter: blur(14px) saturate(1.15) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(1.15) !important;
 }
 html.kimi-wallpaper-on .open-in {
   background: var(--kw-card-surface, rgba(41, 41, 41, 0.46)) !important;
@@ -425,7 +516,7 @@ html.kimi-wallpaper-on .user-menu-trigger:hover,
 html.kimi-wallpaper-on .user-menu-trigger[aria-expanded='true'] {
   background: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent) !important;
 }
-html.kimi-wallpaper-on .user-menu-avatar {
+html.kimi-wallpaper-on .user-menu-trigger .ui-avatar {
   background: transparent !important;
 }
 html.kimi-wallpaper-on .user-menu-trigger .ui-badge--neutral {
@@ -446,12 +537,7 @@ html.kimi-wallpaper-on .bsrc-pill {
   backdrop-filter: blur(14px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(14px) saturate(1.15) !important;
 }
-html.kimi-wallpaper-on .md[data-v-76d4f48a]:not(.markdown-renderer) {
-  background: var(--kw-menu-surface, rgba(41, 41, 41, 0.82)) !important;
-  backdrop-filter: blur(20px) saturate(1.15) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(1.15) !important;
-  border: 1px solid var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
-}
+html.kimi-wallpaper-on.kw-tips-on .ui-tip-surface,
 html.kimi-wallpaper-on.kw-tips-on .ui-tip__bubble,
 html.kimi-wallpaper-on.kw-tips-on .mention-tip,
 html.kimi-wallpaper-on.kw-tips-on .tooltip-element {
@@ -460,6 +546,7 @@ html.kimi-wallpaper-on.kw-tips-on .tooltip-element {
   backdrop-filter: blur(20px) saturate(1.15) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.15) !important;
 }
+html.kimi-wallpaper-on.kw-tips-on .ui-tip-surface,
 html.kimi-wallpaper-on.kw-tips-on .ui-tip__bubble,
 html.kimi-wallpaper-on.kw-tips-on .mention-tip {
   box-shadow: 0 0 0 1px var(--kw-card-border, rgba(255, 255, 255, 0.18)), 0 10px 28px rgba(0, 0, 0, 0.28) !important;
@@ -529,6 +616,1399 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
 .sm-picker__models[data-kw-fade='both'] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--menu-scroll-fade, 20px), #000 calc(100% - var(--menu-scroll-fade, 20px)), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--menu-scroll-fade, 20px), #000 calc(100% - var(--menu-scroll-fade, 20px)), transparent 100%);
+}
+
+/* ---- Main-page session statistics panel ---- */
+.content-wrap > .kw-stats-shell {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 14px 14px;
+  position: relative;
+  z-index: 2;
+  display: none;
+}
+.content-wrap.kw-stats-on > .kw-stats-shell {
+  display: block;
+}
+.content-wrap > .kw-stats-shell.is-expanded {
+  max-width: var(--kw-stats-expanded-w, min(780px, 100%));
+  padding-left: 0;
+  padding-right: 0;
+}
+.kw-stat-card {
+  --kw-stat-line: var(--kw-card-border, color-mix(in srgb, var(--color-line, rgba(255, 255, 255, 0.16)) 88%, transparent));
+  --kw-stat-soft: color-mix(in srgb, var(--color-text, #ffffff) 4%, transparent);
+  --kw-stat-soft-line: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+  --kw-stat-bar: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--color-text, #ffffff);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  font-size: var(--text-sm, 13px);
+  line-height: 1.4;
+  text-align: left;
+  user-select: none;
+  background: var(--kw-glass-surface, color-mix(in srgb, var(--color-surface-raised, #292929) 78%, transparent));
+  border: 1px solid var(--kw-stat-line);
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(1.22);
+  -webkit-backdrop-filter: blur(24px) saturate(1.22);
+  container-type: inline-size;
+  container-name: kwstats;
+  animation: kw-stat-in 180ms var(--ease-out, ease-out);
+}
+html:not(.kimi-wallpaper-on) .kw-stat-card {
+  background: color-mix(in srgb, var(--color-surface-raised, #ffffff) 90%, transparent);
+  border-color: var(--color-line, rgba(0, 0, 0, 0.16));
+  box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.12));
+}
+@keyframes kw-stat-in {
+  from { opacity: 0; transform: translateY(5px) scale(0.992); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes kw-stat-pop-in {
+  from { transform: translateY(-3px) scale(0.985); }
+  to { transform: none; }
+}
+.kw-stat-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 28px;
+}
+.kw-stat-tabs.ui-seg {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-surface-sunken, #121212) 38%, transparent);
+  border: 1px solid var(--kw-stat-soft-line);
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+}
+.kw-stat-tabs.ui-seg .ui-seg__item {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.kw-stat-tabs.ui-seg .ui-seg__item.is-on {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-surface-raised, #292929) 72%, transparent);
+  box-shadow: inset 0 0 0 1px var(--kw-stat-soft-line);
+}
+html.kimi-wallpaper-on .kw-stat-tabs.ui-seg .ui-seg__item.is-on {
+  background: var(--kw-active-surface, rgba(41, 41, 41, 0.4)) !important;
+  box-shadow: inset 0 0 0 1px var(--kw-card-border, rgba(255, 255, 255, 0.18)), inset 0 0 14px rgba(255, 255, 255, 0.05) !important;
+}
+.kw-stat-head-actions {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.kw-stat-head-actions .kw-stat-filters {
+  flex-wrap: nowrap;
+  min-height: 28px;
+}
+.kw-stat-head-actions .kw-stat-select {
+  flex: 0 1 168px;
+  width: 168px;
+  min-width: 110px;
+  max-width: 168px;
+}
+.kw-stat-icon-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+  color: var(--color-text-muted, #999999);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out, ease-out);
+}
+.kw-stat-icon-btn:active {
+  transform: scale(0.92);
+}
+.kw-stat-icon-btn:hover {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+}
+.kw-stat-icon-btn[aria-pressed='true'] {
+  color: color-mix(in srgb, var(--color-accent, #1a88ff) 58%, var(--color-text, #ffffff));
+  border-color: color-mix(in srgb, var(--color-accent, #1a88ff) 46%, transparent);
+  background: color-mix(in srgb, var(--color-accent, #1a88ff) 16%, transparent);
+}
+.kw-stat-icon-btn:focus-visible,
+.kw-stat-chip:focus-visible,
+.kw-stat-select-btn:focus-visible,
+.kw-stat-more:focus-visible,
+.kw-stat-menu-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1783ff) 45%, transparent);
+}
+.kw-stat-icon-btn svg,
+.kw-stat-chip svg,
+.kw-stat-select-btn svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.kw-stat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.kw-stat-select {
+  position: relative;
+  flex: 0 1 168px;
+  width: 168px;
+  min-width: 110px;
+  max-width: 168px;
+}
+.kw-stat-select-btn {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+  color: var(--color-text, #ffffff);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.kw-stat-select-btn:hover {
+  background: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+}
+.kw-stat-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-stat-select-btn svg {
+  width: 13px;
+  height: 13px;
+  color: var(--color-text-muted, #999999);
+  transition: transform 140ms var(--ease-out, ease-out);
+}
+.kw-stat-select.is-open .kw-stat-select-btn svg {
+  transform: rotate(180deg);
+}
+.kw-stat-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, 220px);
+  max-width: min(300px, calc(100vw - 48px));
+  max-height: 260px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-text, #ffffff) 22%, transparent) transparent;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 10px;
+  border: 1px solid var(--kw-card-border, var(--color-line, rgba(255, 255, 255, 0.16)));
+  background: color-mix(in srgb, var(--color-menu-bg, #1f1f1f) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
+}
+.kw-stat-menu[hidden] {
+  display: none !important;
+}
+.kw-stat-menu::-webkit-scrollbar {
+  width: 6px;
+}
+.kw-stat-menu::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text, #ffffff) 22%, transparent);
+}
+.kw-stat-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kw-stat-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text, #ffffff);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.kw-stat-menu-item:hover {
+  background: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+}
+.kw-stat-menu-item.is-on {
+  background: color-mix(in srgb, var(--color-text, #ffffff) 10%, transparent);
+}
+.kw-stat-menu-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-stat-menu-item small {
+  margin-left: auto;
+  color: var(--color-text-faint, #888888);
+  font-size: 10px;
+  flex: none;
+}
+.kw-stat-chip {
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+  color: var(--color-text-muted, #999999);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.kw-stat-chip:hover {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+}
+.kw-stat-chip[aria-pressed='true'] {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+  border-color: color-mix(in srgb, var(--color-text, #ffffff) 20%, transparent);
+}
+.kw-stat-range.ui-seg {
+  flex: none;
+  width: auto;
+  height: 28px;
+  padding: 2px;
+  gap: 1px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-text, #ffffff) 4%, transparent);
+  border: 1px solid var(--kw-stat-soft-line);
+}
+.kw-stat-range.ui-seg .ui-seg__item {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+.kw-stat-range.ui-seg .ui-seg__item.is-on {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text, #ffffff) 12%, transparent);
+}
+html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
+  background: var(--kw-active-surface, rgba(41, 41, 41, 0.4)) !important;
+  box-shadow: inset 0 0 0 1px var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
+}
+.kw-stat-filters .kw-stat-icon-btn {
+  margin-left: auto;
+}
+.kw-stat-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.kw-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.kw-stat-cell {
+  min-width: 0;
+  padding: 8px 10px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+}
+.kw-stat-cell-label {
+  color: var(--color-text-muted, #999999);
+  font-size: 10.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kw-stat-cell-value {
+  margin-top: 2px;
+  color: var(--color-text, #ffffff);
+  font-size: clamp(14px, 1.6vw, 17px);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.kw-stat-cell-hint {
+  margin-top: 2px;
+  color: var(--color-text-faint, #888888);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kw-stat-heatmap {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  width: 100%;
+  margin-top: 1px;
+}
+.kw-stat-bars {
+  --kw-bar-cols: 30;
+  width: 100%;
+  height: 112px;
+  margin-top: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.kw-stat-bar-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--kw-bar-cols, 30), minmax(0, 1fr));
+  align-items: end;
+  gap: 2px;
+  padding-top: 2px;
+}
+.kw-stat-bars[data-range='7d'] .kw-stat-bar-plot {
+  gap: 6px;
+}
+.kw-stat-bar-plot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    to top,
+    var(--kw-stat-soft-line, rgba(255, 255, 255, 0.08)) 1px,
+    transparent 1px
+  );
+  background-size: 100% 25%;
+  opacity: 0.85;
+}
+.kw-stat-bar-col {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kw-stat-bar-col::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: min(100%, 26px);
+  border-radius: 4px;
+  transform: translateX(-50%);
+  background: transparent;
+  pointer-events: none;
+  transition: background 120ms ease;
+}
+.kw-stat-bar-col:hover::before,
+.kw-stat-bar-col.is-selected::before {
+  background: color-mix(in srgb, var(--color-text, #ffffff) 6%, transparent);
+}
+.kw-stat-bar-col:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 55%, transparent);
+}
+.kw-stat-bar-fill {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(100%, 26px);
+  height: 0;
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, #8bd8ff 0%, #4b96f7 100%);
+  box-shadow: 0 0 10px rgba(93, 191, 255, 0.16);
+  transition: filter 120ms ease, opacity 120ms ease;
+}
+.kw-stat-bar-fill.is-zero {
+  display: none;
+}
+.kw-stat-bar-col:hover .kw-stat-bar-fill:not(.is-zero),
+.kw-stat-bar-col.is-selected .kw-stat-bar-fill:not(.is-zero) {
+  filter: brightness(1.1);
+}
+.kw-stat-bar-axis {
+  position: relative;
+  flex: none;
+  height: 12px;
+  color: var(--color-text-faint, #888888);
+  font-size: 9.5px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-bar-axis-label {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.kw-stat-viz-stage {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  will-change: height;
+}
+.kw-stat-viz-stage > .kw-stat-viz {
+  margin-top: 0;
+}
+.kw-stat-viz-ghost {
+  --kw-stat-soft: color-mix(in srgb, var(--color-text, #ffffff) 4%, transparent);
+  --kw-stat-soft-line: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+  --kw-stat-bar: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+  --kw-stat-line: var(
+    --kw-card-border,
+    color-mix(in srgb, var(--color-line, rgba(255, 255, 255, 0.16)) 88%, transparent)
+  );
+  position: fixed !important;
+  z-index: 2147482400;
+  margin: 0 !important;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: opacity, transform;
+}
+.kw-stats-shell.is-reranging .kw-stat-viz-stage {
+  pointer-events: none;
+}
+.kw-stat-heat-cell.kw-stat-viz-enter {
+  animation: kw-stat-heat-cell-in 220ms var(--ease-out, ease-out) both;
+}
+.kw-stat-bar-col.kw-stat-viz-enter {
+  transform-origin: bottom center;
+  animation: kw-stat-bar-col-in 220ms var(--ease-out, ease-out) both;
+}
+@keyframes kw-stat-heat-cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes kw-stat-bar-col-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+.kw-stat-heat-cell {
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color-text, #ffffff) 7%, transparent);
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.kw-stat-heat-cell:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text, #ffffff) 30%, transparent);
+}
+.kw-stat-heat-cell.is-selected {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent, #1a88ff) 88%, transparent);
+}
+.kw-stat-heat-cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 55%, transparent);
+}
+.kw-stat-heat-cell[data-level='1'] {
+  background: color-mix(in srgb, #3b82f6 38%, transparent);
+}
+.kw-stat-heat-cell[data-level='2'] {
+  background: color-mix(in srgb, #4b96f7 55%, transparent);
+}
+.kw-stat-heat-cell[data-level='3'] {
+  background: color-mix(in srgb, #5eb4ff 72%, transparent);
+}
+.kw-stat-heat-cell[data-level='4'] {
+  background: color-mix(in srgb, #7acbff 88%, transparent);
+}
+.kw-stat-heat-cell[data-level='5'] {
+  background: #8bd8ff;
+}
+.kw-stat-book {
+  margin-top: 1px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--color-text, #ffffff);
+}
+.kw-stat-book strong {
+  font-weight: 650;
+}
+.kw-stat-foot {
+  color: var(--color-text-faint, #888888);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.kw-stat-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 165px;
+  margin: 1px 0 2px;
+}
+.kw-stat-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.kw-stat-tooltip {
+  position: absolute;
+  z-index: 20;
+  min-width: 120px;
+  max-width: 230px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--kw-card-border, var(--color-line, rgba(255, 255, 255, 0.16)));
+  background: var(--kw-menu-surface, color-mix(in srgb, var(--color-menu-bg, #1f1f1f) 90%, transparent));
+  color: var(--color-text, #ffffff);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -100%);
+  transition: opacity 90ms ease;
+}
+.kw-stat-tooltip.is-on {
+  opacity: 1;
+}
+.kw-stat-tooltip-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.kw-stat-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--color-text-muted, #aaaaaa);
+}
+.kw-stat-tooltip-row b {
+  margin-left: auto;
+  color: var(--color-text, #ffffff);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-tooltip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  flex: none;
+}
+.kw-stat-models {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1px;
+}
+.kw-stat-model-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) 42px;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  padding: 2px 0;
+}
+.kw-stat-model-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.kw-stat-model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--color-text, #ffffff);
+}
+.kw-stat-model-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--color-text-muted, #999999);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kw-stat-model-pct {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text, #ffffff);
+}
+.kw-stat-more {
+  margin-top: 1px;
+  align-self: flex-start;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted, #999999);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.kw-stat-more:hover {
+  color: var(--color-text, #ffffff);
+}
+.kw-stat-quota-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kw-stat-quota-title {
+  color: var(--color-text-muted, #999999);
+  font-size: 12px;
+}
+.kw-stat-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.kw-stat-quota-card {
+  min-width: 0;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+}
+.kw-stat-quota-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kw-stat-quota-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--color-text, #ffffff);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-stat-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-accent, #1a88ff) 42%, transparent);
+  background: color-mix(in srgb, var(--color-accent, #1a88ff) 14%, transparent);
+  color: color-mix(in srgb, var(--color-accent, #1a88ff) 50%, var(--color-text, #ffffff));
+  font-size: 10px;
+  line-height: 1.6;
+  font-weight: 550;
+}
+.kw-stat-badge[data-tone='warn'] {
+  border-color: color-mix(in srgb, #f59e0b 46%, transparent);
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: color-mix(in srgb, #f59e0b 52%, var(--color-text, #ffffff));
+}
+.kw-stat-badge[data-tone='danger'] {
+  border-color: color-mix(in srgb, #ef4444 46%, transparent);
+  background: color-mix(in srgb, #ef4444 14%, transparent);
+  color: color-mix(in srgb, #ef4444 55%, var(--color-text, #ffffff));
+}
+.kw-stat-quota-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kw-stat-quota-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--color-text-muted, #999999);
+}
+.kw-stat-quota-row-val {
+  color: var(--color-text, #ffffff);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.kw-stat-quota-pct {
+  color: var(--color-text, #ffffff);
+  font-weight: 650;
+}
+.kw-stat-quota-cd {
+  color: var(--color-text-muted, #999999);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.kw-stat-quota-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--kw-stat-bar);
+}
+.kw-stat-quota-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6da8ff, #8bd8ff);
+  transition: width 260ms var(--ease-out, ease-out);
+}
+.kw-stat-quota-fill.is-low {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+.kw-stat-quota-fill.is-empty {
+  background: #ef4444;
+}
+.kw-stat-empty,
+.kw-stat-error {
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--color-text-muted, #999999);
+  font-size: 12px;
+}
+.kw-stat-error-detail {
+  color: var(--color-text-faint, #888888);
+  font-size: 11px;
+  max-width: 360px;
+  word-break: break-word;
+}
+.kw-stat-quota-state {
+  min-height: 148px;
+  padding: 20px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+}
+.kw-stat-quota-state-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-accent, #1a88ff) 34%, transparent);
+  background: color-mix(in srgb, var(--color-accent, #1a88ff) 12%, transparent);
+  color: color-mix(in srgb, var(--color-accent, #1a88ff) 62%, var(--color-text, #ffffff));
+}
+.kw-stat-quota-state-icon svg {
+  display: block;
+}
+.kw-stat-quota-state-title {
+  color: var(--color-text, #ffffff);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.kw-stat-quota-state-desc {
+  max-width: 360px;
+  color: var(--color-text-muted, #999999);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.kw-stat-quota-state-detail {
+  max-width: 360px;
+  color: var(--color-text-faint, #888888);
+  font-size: 10.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.kw-stat-quota-state .ui-button {
+  margin-top: 4px;
+}
+.kw-stat-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--color-text, #ffffff) 16%, transparent);
+  border-top-color: var(--color-text-muted, #999999);
+  animation: kw-stat-spin 800ms linear infinite;
+}
+@keyframes kw-stat-spin {
+  to { transform: rotate(360deg); }
+}
+.kw-stat-meta-line {
+  color: var(--color-text-faint, #888888);
+  font-size: 10.5px;
+}
+
+/* Expanded overview split and live quota sidebar */
+.kw-stat-expanded-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 14px;
+  align-items: stretch;
+}
+.kw-stat-overview-main {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.kw-stat-overview-main > .kw-stat-foot {
+  margin-top: auto;
+}
+.kw-stat-side {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-left: 14px;
+  border-left: 1px solid var(--kw-stat-soft-line);
+}
+.kw-stat-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+.kw-stat-side-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-muted, #999999);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.kw-stat-side-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent, #1a88ff);
+}
+.kw-stat-sync-btn {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+  color: var(--color-text-muted, #999999);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+.kw-stat-sync-btn:hover:not(:disabled) {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+}
+.kw-stat-sync-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.kw-stat-sync-btn:focus-visible,
+.kw-stat-side-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 45%, transparent);
+}
+.kw-stat-side-card {
+  min-width: 0;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+}
+.kw-stat-side-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kw-stat-side-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text, #ffffff);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.kw-stat-side-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.kw-stat-side-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-muted, #999999);
+  font-size: 11px;
+}
+.kw-stat-side-row-head > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw-stat-side-val {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-side-val .kw-stat-quota-pct {
+  font-size: 11px;
+}
+.kw-stat-side-val .kw-stat-quota-cd {
+  font-size: 10px;
+}
+.kw-stat-side-state {
+  min-height: 106px;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: var(--kw-stat-soft);
+  color: var(--color-text-muted, #999999);
+  font-size: 11px;
+  text-align: center;
+}
+.kw-stat-side-state .kw-stat-spinner {
+  width: 14px;
+  height: 14px;
+}
+.kw-stat-side-state-detail {
+  max-width: 190px;
+  color: var(--color-text-faint, #888888);
+  font-size: 10px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.kw-stat-side-unavailable-title {
+  color: var(--color-text, #ffffff);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.kw-stat-side-foot {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid var(--kw-stat-soft-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.kw-stat-side-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-muted, #999999);
+  white-space: nowrap;
+}
+.kw-stat-side-link {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-accent, #1a88ff) 72%, var(--color-text, #ffffff));
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kw-stat-side-link:hover {
+  filter: brightness(1.12);
+  text-decoration: underline;
+}
+.kw-stat-day-pop {
+  --kw-stat-soft-line: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+  --kw-stat-bar: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+  position: fixed;
+  z-index: 2147482999;
+  box-sizing: border-box;
+  width: 304px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--color-text, #ffffff);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", sans-serif);
+  font-size: var(--text-sm, 13px);
+  line-height: 1.4;
+  user-select: none;
+  background: color-mix(in srgb, var(--color-menu-bg, #1f1f1f) 94%, transparent);
+  border: 1px solid var(--kw-card-border, var(--color-line, rgba(255, 255, 255, 0.16)));
+  border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(1.15);
+  -webkit-backdrop-filter: blur(24px) saturate(1.15);
+  animation: kw-stat-pop-in 120ms var(--ease-out, ease-out);
+}
+html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
+  background: color-mix(in srgb, var(--color-surface-raised, #ffffff) 94%, transparent);
+  border-color: var(--color-line, rgba(0, 0, 0, 0.16));
+}
+.kw-stat-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kw-stat-day-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kw-stat-day-date {
+  color: var(--color-text, #ffffff);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.kw-stat-day-sub {
+  color: var(--color-text-muted, #999999);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.kw-stat-day-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted, #999999);
+  cursor: pointer;
+}
+.kw-stat-day-close:hover {
+  color: var(--color-text, #ffffff);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+}
+.kw-stat-day-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 45%, transparent);
+}
+.kw-stat-day-close svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+.kw-stat-day-summary {
+  color: var(--color-text-muted, #999999);
+  font-size: 11px;
+}
+.kw-stat-day-summary b {
+  color: var(--color-text, #ffffff);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-day-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-text, #ffffff) 22%, transparent) transparent;
+}
+.kw-stat-day-rows::-webkit-scrollbar {
+  width: 5px;
+}
+.kw-stat-day-rows::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text, #ffffff) 22%, transparent);
+}
+.kw-stat-day-rows::-webkit-scrollbar-track {
+  background: transparent;
+}
+.kw-stat-day-row {
+  display: grid;
+  grid-template-columns: 14px 8px minmax(0, 1fr) auto;
+  column-gap: 7px;
+  row-gap: 4px;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 0;
+}
+.kw-stat-day-rank {
+  color: var(--color-text-faint, #888888);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kw-stat-day-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text, #ffffff);
+  font-size: 12px;
+  font-weight: 550;
+}
+.kw-stat-day-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--color-text-muted, #999999);
+}
+.kw-stat-day-val b {
+  color: var(--color-text, #ffffff);
+  font-weight: 650;
+}
+.kw-stat-day-pct {
+  color: var(--color-text-muted, #999999);
+  font-size: 10px;
+}
+.kw-stat-day-bar {
+  grid-column: 2 / -1;
+  display: block;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--kw-stat-bar);
+}
+.kw-stat-day-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.kw-stat-day-empty {
+  padding: 10px 0;
+  text-align: center;
+  color: var(--color-text-muted, #999999);
+  font-size: 11.5px;
+}
+.kw-stat-heat-tip {
+  z-index: 2147483000 !important;
+}
+
+@container kwstats (max-width: 420px) {
+  .kw-stat-card { padding: 11px 11px 10px; }
+  .kw-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kw-stat-heatmap { gap: 2px; }
+  .kw-stat-bars { height: 104px; }
+  .kw-stat-chart-wrap { height: 145px; }
+  .kw-stat-quota-grid { grid-template-columns: 1fr; }
+  .kw-stat-model-meta { font-size: 10px; }
+}
+@container kwstats (max-width: 580px) {
+  .kw-stat-expanded-split {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .kw-stat-side {
+    padding-left: 0;
+    padding-top: 10px;
+    border-left: 0;
+    border-top: 1px solid var(--kw-stat-soft-line);
+  }
+  .kw-stat-side-foot {
+    margin-top: 0;
+  }
+  .kw-stat-head-actions .kw-stat-filters {
+    flex-wrap: wrap;
+  }
+  .kw-stat-head-actions .kw-stat-select {
+    flex: 1 1 130px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@container kwstats (max-width: 340px) {
+  .kw-stat-model-row { grid-template-columns: auto minmax(0, 1fr) 38px; }
+  .kw-stat-model-meta { display: none; }
+  .kw-stat-cell-value { font-size: 14px; }
+}
+@media (max-height: 900px) {
+  .content-wrap > .kw-stats-shell { padding-bottom: 10px; }
+  .kw-stat-card { padding-top: 10px; padding-bottom: 9px; gap: 7px; }
+  .kw-stat-chart-wrap { height: 138px; }
+  .kw-stat-bars { height: 100px; }
+  .kw-stat-heatmap { gap: 2px; }
+  .kw-stat-heat-cell { border-radius: 2px; }
+}
+
+/* Expand / collapse motion */
+.content-wrap > .kw-stats-shell.is-stretching {
+  will-change: max-width;
+}
+.content-wrap > .kw-stats-shell.is-morphing {
+  will-change: max-width, height;
+}
+.kw-stats-shell.is-stretching .kw-stat-card,
+.kw-stats-shell.is-morphing .kw-stat-card {
+  pointer-events: none;
+}
+.kw-stats-shell.is-morphing .kw-stat-card {
+  height: 100%;
+  overflow: hidden;
+}
+.kw-stats-shell.is-morphing .kw-stat-card > * {
+  flex-shrink: 0;
+}
+.kw-stats-shell.is-morphing .kw-stat-side {
+  overflow: hidden;
+}
+.kw-stat-flip-active {
+  position: relative;
+  z-index: 6;
+  transform-origin: top left;
+  will-change: transform;
+  transition: none !important;
+}
+.kw-stat-models-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.kw-stat-side-ghost {
+  --kw-stat-soft-line: color-mix(in srgb, var(--color-text, #ffffff) 8%, transparent);
+  --kw-stat-soft: color-mix(in srgb, var(--color-text, #ffffff) 4%, transparent);
+  --kw-stat-bar: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
+  position: fixed;
+  z-index: 2147482400;
+  margin: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--kw-glass-surface, color-mix(in srgb, var(--color-surface-raised, #292929) 78%, transparent));
+  border: 1px solid var(--kw-card-border, var(--color-line, rgba(255, 255, 255, 0.16)));
+  border-radius: 12px;
+  backdrop-filter: blur(24px) saturate(1.22);
+  -webkit-backdrop-filter: blur(24px) saturate(1.22);
 }
 `;
 
@@ -680,6 +2160,21 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
   let settingsListObserver = null;
   let enforceTimer = 0;
   let listFadeFrame = 0;
+  let bandRecords = [];
+  let bandPages = [];
+  let statsUi = null;
+  let statsShell = null;
+  let statsMountFrame = 0;
+  let statsLoadPromise = null;
+  let statsResizeObserver = null;
+  let statsChartFrame = 0;
+  let statsQuotaClock = 0;
+  let statsToggleAnim = null;
+  let statsToggleToken = 0;
+  let statsRangeAnim = null;
+  let statsHeatTipEl = null;
+  let statsDayPopEl = null;
+  let statsDayPopCell = null;
   let destroyed = false;
 
   function scopeName(selector, fallback) {
@@ -969,6 +2464,25 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     tipsRow.appendChild(tipsSwitch);
     lookGroup.appendChild(tipsRow);
 
+    const statsSec = scopedEl('section', 'sec', scopes.shell);
+    const statsTitle = scopedEl('h3', 'sec-title', scopes.shell);
+    statsTitle.textContent = '统计页面';
+    statsSec.appendChild(statsTitle);
+    const statsGroup = scopedEl('div', 'settings-group', scopes.row);
+    statsSec.appendChild(statsGroup);
+    const statsRow = settingsRow(
+      scopes,
+      '主界面统计页面',
+      '在新会话主界面显示本机会话统计、模型用量和 Kimi 会员配额，并将 Logo 与输入框下移'
+    );
+    const statsSwitch = settingsSwitch(scopes, () => {
+      state.stats = !state.stats;
+      commit();
+    });
+    statsSwitch.setAttribute('aria-label', '主界面统计页面');
+    statsRow.appendChild(statsSwitch);
+    statsGroup.appendChild(statsRow);
+
     const resetSec = scopedEl('section', 'sec', scopes.shell);
     const resetTitle = scopedEl('h3', 'sec-title', scopes.shell);
     resetTitle.textContent = '其他';
@@ -978,6 +2492,13 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     const resetRow = settingsRow(scopes, '恢复默认', '清除页内设置和本地图片，回到 CLI 配置');
     resetRow.appendChild(settingsButton(scopes, '恢复默认', resetAll));
     resetGroup.appendChild(resetRow);
+
+    // Kimi Code 1.6.0 maps Ctrl+R to the embedded browser when one is open, so
+    // a reload button is the only reliable way to pick up a freshly installed
+    // in-page script without restarting the whole app.
+    const reloadRow = settingsRow(scopes, '重新加载界面', '让刚写入的壁纸脚本和样式立即生效');
+    reloadRow.appendChild(settingsButton(scopes, '重新加载', () => window.location.reload()));
+    resetGroup.appendChild(reloadRow);
 
     fileInput = document.createElement('input');
     fileInput.type = 'file';
@@ -989,7 +2510,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
       if (file) chooseFile(file);
     });
 
-    panel.append(wallSec, lookSec, resetSec, fileInput);
+    panel.append(wallSec, lookSec, statsSec, resetSec, fileInput);
 
     settingsControls = {
       enableSwitch,
@@ -999,6 +2520,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
       position,
       sliders: { opacity, blur, dim, glass },
       tipsSwitch,
+      statsSwitch,
     };
     return panel;
   }
@@ -1038,6 +2560,10 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     setSlider(controls.sliders.glass, Math.round(state.glass * 100), `${Math.round(state.glass * 100)}%`);
     controls.tipsSwitch.classList.toggle('is-on', state.tips);
     controls.tipsSwitch.setAttribute('aria-checked', String(state.tips));
+    if (controls.statsSwitch) {
+      controls.statsSwitch.classList.toggle('is-on', state.stats !== false);
+      controls.statsSwitch.setAttribute('aria-checked', String(state.stats !== false));
+    }
     controls.image.hint.textContent = currentLabel();
     controls.image.customButton.style.display = customAvailable ? '' : 'none';
     controls.image.pluginButton.style.display = state.file ? '' : 'none';
@@ -1253,6 +2779,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
       scheduleSettingsPanel();
     }
     syncSettingsActive();
+    scheduleListFades();
   }
 
   function scheduleSettings() {
@@ -1293,6 +2820,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
       dim: round(clamp(num(s.dim, DEFAULTS.dim), 0, 0.9)),
       glass: round(clamp(num(s.glass, DEFAULTS.glass), 0, 0.95)),
       tips: s.tips !== false,
+      stats: s.stats !== false,
       customName: typeof s.customName === 'string' ? s.customName : '',
     };
   }
@@ -1490,23 +3018,221 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     }
   }
 
+  function pinStyle(node, prop, value) {
+    if (node.style[prop] !== value) node.style[prop] = value;
+  }
+
+  function pixels(value, fallback = 0) {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function visibleBand(node) {
+    return node && node.getClientRects().length ? node : null;
+  }
+
+  function demoteBand(band, saved) {
+    band.classList.remove(BAND_POP_CLASS);
+    band.removeAttribute('popover');
+    for (const item of saved) {
+      if (item.value) band.style.setProperty(item.prop, item.value, item.priority);
+      else band.style.removeProperty(item.prop);
+    }
+  }
+
+  function releaseBand(record) {
+    try {
+      if (record.band.matches(':popover-open')) record.band.hidePopover();
+    } catch {
+      // Already hidden, or detached with the page it came from.
+    }
+    demoteBand(record.band, record.saved);
+  }
+
+  function promoteBand(band) {
+    if (bandRecords.some((record) => record.band === band)) return true;
+    const computed = getComputedStyle(band);
+    const saved = [...BAND_BOX_PROPS, 'left', 'top', 'width'].map((prop) => ({
+      prop,
+      value: band.style.getPropertyValue(prop),
+      priority: band.style.getPropertyPriority(prop),
+      pinned: BAND_BOX_PROPS.includes(prop) ? computed.getPropertyValue(prop) : '',
+    }));
+    for (const item of saved) {
+      if (item.pinned) band.style.setProperty(item.prop, item.pinned, 'important');
+    }
+    band.classList.add(BAND_POP_CLASS);
+    band.setAttribute('popover', 'manual');
+    try {
+      band.showPopover();
+    } catch {
+      // A hidden ancestor or a re-entrant show: keep the band in flow instead
+      // of leaving it under the popover display:none rule.
+      demoteBand(band, saved);
+      return false;
+    }
+    bandRecords.push({ band, saved });
+    return true;
+  }
+
+  function padPage(page, prop, value) {
+    let record = bandPages.find((item) => item.page === page);
+    if (!record) {
+      record = {
+        page,
+        saved: ['padding-top', 'padding-bottom'].map((name) => ({
+          prop: name,
+          value: page.style.getPropertyValue(name),
+          priority: page.style.getPropertyPriority(name),
+        })),
+      };
+      bandPages.push(record);
+    }
+    const original = record.saved.find((item) => item.prop === prop);
+    if (value === null) {
+      if (page.style.getPropertyValue(prop) === '') return;
+      if (original.value) page.style.setProperty(prop, original.value, original.priority);
+      else page.style.removeProperty(prop);
+      return;
+    }
+    if (page.style.getPropertyValue(prop) !== value) page.style.setProperty(prop, value);
+  }
+
+  function clearBandBody(body) {
+    if (!body.dataset.kwBandPop) return;
+    delete body.dataset.kwBandPop;
+    delete body.dataset.kwBand;
+    body.style.removeProperty('--kw-band-top');
+    body.style.removeProperty('--kw-band-bottom');
+  }
+
+  function teardownBandPopovers() {
+    for (const record of bandRecords) releaseBand(record);
+    bandRecords = [];
+    for (const record of bandPages) {
+      for (const item of record.saved) {
+        if (item.value) record.page.style.setProperty(item.prop, item.value, item.priority);
+        else record.page.style.removeProperty(item.prop);
+      }
+    }
+    bandPages = [];
+    for (const body of document.querySelectorAll(BAND_SCROLL_SELECTOR)) clearBandBody(body);
+  }
+
+  // The bands cannot lose their background to the fade mask, so they move to
+  // the top layer (a mask never reaches top layer content) and keep their
+  // sticky geometry by being pinned to the scroll container's box.
+  function ensureBandPopovers() {
+    if (destroyed) return;
+    if (!document.documentElement.classList.contains('kimi-wallpaper-on')) {
+      teardownBandPopovers();
+      return;
+    }
+    const bodies = document.querySelectorAll(BAND_SCROLL_SELECTOR);
+    if (!bodies.length) {
+      teardownBandPopovers();
+      return;
+    }
+    // A page switch or a hidden band leaves stale promotions and padding.
+    if (bandRecords.some((record) => !visibleBand(record.band))) teardownBandPopovers();
+    for (const body of bodies) {
+      let top = visibleBand(body.querySelector(BAND_TOP_SELECTOR));
+      let foot = visibleBand(body.querySelector(BAND_FOOT_SELECTOR));
+      const box = body.getBoundingClientRect();
+      if ((!top && !foot) || !box.width || !box.height || body.querySelector(':scope > #kimi-wallpaper-settings.kws-on')) {
+        clearBandBody(body);
+        continue;
+      }
+      if (top && !promoteBand(top)) top = null;
+      if (foot && !promoteBand(foot)) foot = null;
+      if (!top && !foot) {
+        clearBandBody(body);
+        continue;
+      }
+      const style = getComputedStyle(body);
+      const padBottom = pixels(style.paddingBottom);
+      const page = (top || foot).parentElement;
+      // The scroll container reserves a stable gutter for its scrollbar, so its
+      // padding box is wider than the content the page container actually gets.
+      const pageBox = page ? page.getBoundingClientRect() : null;
+      const usePage = Boolean(pageBox && pageBox.width && pageBox.height);
+      const left = usePage
+        ? `${Math.round(pageBox.left)}px`
+        : `${Math.round(box.left + pixels(style.paddingLeft))}px`;
+      const width = usePage
+        ? `${Math.round(pageBox.width)}px`
+        : `${Math.round(Math.max(0, box.width - pixels(style.paddingLeft) - pixels(style.paddingRight)))}px`;
+      const gap = pixels(page ? getComputedStyle(page).rowGap : '', BAND_ROW_GAP);
+      let topHeight = 0;
+      let footHeight = 0;
+      if (top) {
+        pinStyle(top, 'left', left);
+        pinStyle(top, 'width', width);
+        pinStyle(top, 'top', `${Math.round(box.top)}px`);
+        topHeight = Math.round(top.getBoundingClientRect().height);
+      }
+      if (foot) {
+        pinStyle(foot, 'left', left);
+        pinStyle(foot, 'width', width);
+        footHeight = Math.round(foot.getBoundingClientRect().height);
+        pinStyle(foot, 'top', `${Math.round(box.bottom - padBottom - footHeight)}px`);
+      }
+      if (page) {
+        padPage(page, 'padding-top', top ? `${Math.round(topHeight + gap)}px` : null);
+        padPage(page, 'padding-bottom', foot ? `${Math.round(footHeight + gap)}px` : null);
+      }
+      body.dataset.kwBandPop = '1';
+      const bandTop = `${topHeight}px`;
+      const bandBottom = `${Math.round(padBottom + footHeight)}px`;
+      if (body.style.getPropertyValue('--kw-band-top') !== bandTop) body.style.setProperty('--kw-band-top', bandTop);
+      if (body.style.getPropertyValue('--kw-band-bottom') !== bandBottom) {
+        body.style.setProperty('--kw-band-bottom', bandBottom);
+      }
+    }
+  }
+
+  function updateBandFade(body) {
+    if (!body.dataset.kwBandPop) return;
+    const top = body.scrollTop > 2;
+    const bottom = body.scrollTop + body.clientHeight < body.scrollHeight - 2;
+    const band = top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : '';
+    if (band) {
+      if (body.dataset.kwBand !== band) body.dataset.kwBand = band;
+    } else if (body.dataset.kwBand) {
+      delete body.dataset.kwBand;
+    }
+  }
+
   function updateListFades() {
     for (const list of document.querySelectorAll(FADE_LIST_SELECTOR)) updateListFade(list);
+    for (const body of document.querySelectorAll(BAND_SCROLL_SELECTOR)) updateBandFade(body);
   }
 
   function scheduleListFades() {
     if (listFadeFrame || destroyed) return;
     listFadeFrame = window.requestAnimationFrame(() => {
       listFadeFrame = 0;
-      if (!destroyed) updateListFades();
+      if (destroyed) return;
+      ensureBandPopovers();
+      updateListFades();
     });
   }
 
   function onListScroll(event) {
     const target = event.target;
-    if (target && typeof target.matches === 'function' && target.matches(FADE_LIST_SELECTOR)) {
+    if (!target || typeof target.matches !== 'function') return;
+    if (target.matches(FADE_LIST_SELECTOR)) {
       updateListFade(target);
+    } else if (target.matches(BAND_SCROLL_SELECTOR)) {
+      updateBandFade(target);
+      scheduleListFades();
     }
+  }
+
+  function onBandTransitionEnd(event) {
+    const target = event.target;
+    if (!target || typeof target.matches !== 'function' || !target.matches('.settings-dialog')) return;
+    scheduleListFades();
   }
 
   function scheduleEnforce() {
@@ -1526,7 +3252,11 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     document.documentElement.classList.toggle('kw-tips-on', on && state.tips);
     layer.hidden = !on;
     updateSettingsUi();
-    if (!on) return;
+    scheduleStatsMount();
+    if (!on) {
+      teardownBandPopovers();
+      return;
+    }
 
     const root = document.documentElement.style;
     root.setProperty('--kw-opacity', String(state.opacity));
@@ -1591,6 +3321,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
       `color-mix(in srgb, var(--color-surface-raised, #292929) ${activeAlpha}%, transparent)`
     );
     scheduleEnforce();
+    scheduleListFades();
     media.classList.toggle('has-blur', state.blur > 0);
 
     if (source.type === 'image') {
@@ -1739,6 +3470,3145 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     updateSettingsUi();
   }
 
+  /* ---- Main-page session statistics and Kimi membership quota ---- */
+
+  const STATS_SVG_NS = 'http://www.w3.org/2000/svg';
+  const STATS_ICON_PATHS = {
+    chevron:
+      '<path d="M4 6.2 8 10.2l4-4"></path>',
+    branch:
+      '<circle cx="4" cy="3.1" r="1.4"></circle>' +
+      '<circle cx="4" cy="12.9" r="1.4"></circle>' +
+      '<circle cx="12" cy="5" r="1.4"></circle>' +
+      '<path d="M4 4.5v7M4 8h3.4a4.6 4.6 0 0 0 4.6-1.6V6.4"></path>',
+    expand:
+      '<path d="M9.5 2.6h3.9v3.9M13.4 2.6 8.7 7.3M6.5 13.4H2.6v-3.9M2.6 13.4l4.7-4.7"></path>',
+    refresh:
+      '<path d="M13.2 8a5.2 5.2 0 1 1-1.5-3.7M13.5 2.2v3.1h-3.1"></path>',
+    check:
+      '<path d="m3.1 8.3 3.3 3.3 6.5-7"></path>',
+    close:
+      '<path d="m4 4 8 8M12 4l-8 8"></path>',
+    info:
+      '<circle cx="8" cy="8" r="6.2"></circle>' +
+      '<path d="M8 7.3v3.5M8 5.15h.01"></path>',
+    user:
+      '<circle cx="8" cy="5.4" r="2.6"></circle>' +
+      '<path d="M3.2 13.3a4.8 4.8 0 0 1 9.6 0"></path>',
+  };
+
+  function statsEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function statsIcon(name, size = 14) {
+    const svg = document.createElementNS(STATS_SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.55');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = STATS_ICON_PATHS[name] || '';
+    return svg;
+  }
+
+  function statsPickReferenceBook(books, totalTokens) {
+    const source = Array.isArray(books) && books.length > 0 ? books : STATS_BOOKS;
+    const total = Math.max(0, Number(totalTokens) || 0);
+    const scored = [];
+    for (const entry of source) {
+      if (!entry || typeof entry.name !== 'string' || !entry.name.trim()) continue;
+      const tokens = Number(entry.tokens);
+      if (!Number.isFinite(tokens) || tokens <= 0) continue;
+      const raw = total / Math.max(1, tokens);
+      scored.push({
+        name: entry.name.trim(),
+        tokens: Math.round(tokens),
+        raw,
+        count: Math.round(raw),
+      });
+    }
+    if (scored.length === 0) return null;
+    let eligible = total > 0 ? scored.filter((item) => item.count >= 1) : scored;
+    if (eligible.length === 0) eligible = scored;
+    let minRaw = Infinity;
+    for (const item of eligible) {
+      if (item.raw < minRaw) minRaw = item.raw;
+    }
+    let choices = eligible.filter(
+      (item) => item.raw <= minRaw * STATS_BOOK_COUNT_FACTOR + 1e-9
+    );
+    if (choices.length === 0) choices = eligible;
+    if (choices.length > 1 && statsLastBookName) {
+      const withoutLast = choices.filter((item) => item.name !== statsLastBookName);
+      if (withoutLast.length > 0) choices = withoutLast;
+    }
+    const picked = choices[Math.floor(Math.random() * choices.length)];
+    statsLastBookName = picked.name;
+    return {
+      ...picked,
+      totalBooks: scored.length,
+      choiceCount: choices.length,
+    };
+  }
+
+  function statsFormatInt(value) {
+    const n = Math.round(Number(value) || 0);
+    return n.toLocaleString('zh-CN');
+  }
+
+  function statsTrimNumber(text) {
+    return text.replace(/\.0$/, '');
+  }
+
+  function statsFormatCompact(value) {
+    const n = Math.max(0, Number(value) || 0);
+    if (n >= 1e9) {
+      const v = n / 1e9;
+      return `${statsTrimNumber(v.toFixed(v >= 100 ? 0 : 1))}B`;
+    }
+    if (n >= 1e6) {
+      const v = n / 1e6;
+      return `${statsTrimNumber(v.toFixed(v >= 100 ? 0 : 1))}M`;
+    }
+    if (n >= 1e3) {
+      return `${statsTrimNumber((n / 1e3).toFixed(1))}k`;
+    }
+    return String(Math.round(n));
+  }
+
+  function statsModelName(model) {
+    const raw = String(model || '');
+    const at = raw.lastIndexOf('/');
+    return at >= 0 && at < raw.length - 1 ? raw.slice(at + 1) : raw;
+  }
+
+  function statsFormatPercent(value, digits = 1) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return `${n.toFixed(digits).replace(/\.0$/, '')}%`;
+  }
+
+  function statsLocalDay(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!Number.isFinite(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    return `${y}-${m < 10 ? `0${m}` : m}-${day < 10 ? `0${day}` : day}`;
+  }
+
+  function statsParseDay(day) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+    if (!match) return new Date();
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+  }
+
+  function statsAddDays(day, delta) {
+    const d = statsParseDay(day);
+    d.setDate(d.getDate() + delta);
+    return statsLocalDay(d);
+  }
+
+  function statsLastDays(today, count) {
+    const out = [];
+    for (let i = count - 1; i >= 0; i -= 1) out.push(statsAddDays(today, -i));
+    return out;
+  }
+
+  function statsRangeCutoff(range, today) {
+    if (range === '7d') return statsAddDays(today, -6);
+    if (range === '30d') return statsAddDays(today, -29);
+    return '';
+  }
+
+  function statsMonthDay(day, today) {
+    const d = statsParseDay(day);
+    const t = statsParseDay(today);
+    if (d.getFullYear() === t.getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
+    return `${String(d.getFullYear()).slice(-2)}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+
+  function statsShortDay(day) {
+    const d = statsParseDay(day);
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+
+  function statsFullDay(day) {
+    const d = statsParseDay(day);
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+
+  function statsFormatMoney(cents, currency) {
+    const n = Number(cents);
+    if (!Number.isFinite(n)) return '—';
+    const symbol =
+      currency === 'USD' ? '$' : currency === 'CNY' || !currency ? '¥' : `${currency} `;
+    return `${symbol}${(n / 100).toFixed(2)}`;
+  }
+
+  function statsFormatUsd(amount) {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n < 0) return '—';
+    if (n === 0) return '$0.00';
+    if (n < 0.0001) return '<$0.0001';
+    if (n < 0.01) return `$${n.toFixed(4)}`;
+    if (n >= 1000) {
+      return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    return `$${n.toFixed(2)}`;
+  }
+
+  function statsFormatRate(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    if (n === 0) return '0';
+    if (n >= 1) return n.toFixed(2).replace(/\.?0+$/, '');
+    if (n >= 0.01) return n.toFixed(3).replace(/\.?0+$/, '');
+    return n.toFixed(4).replace(/\.?0+$/, '');
+  }
+
+  function statsPriceSummary(price) {
+    if (!price) return '';
+    return `$${statsFormatRate(price.input)} 输入 / $${statsFormatRate(price.output)} 输出 · 缓存读 $${statsFormatRate(price.cacheRead)} / 写 $${statsFormatRate(price.cacheWrite)} · 每 1M tokens`;
+  }
+
+  function statsUsageCost(usage, price) {
+    if (!price) return 0;
+    const input = Math.max(0, Number(usage && usage.input) || 0);
+    const output = Math.max(0, Number(usage && usage.output) || 0);
+    const cacheRead = Math.min(input, Math.max(0, Number(usage && usage.cacheRead) || 0));
+    const cacheWrite = Math.min(
+      Math.max(0, input - cacheRead),
+      Math.max(0, Number(usage && usage.cacheWrite) || 0)
+    );
+    const uncached = Math.max(0, input - cacheRead - cacheWrite);
+    const rate = (value) => Math.max(0, Number(value) || 0);
+    return (
+      (uncached * rate(price.input) +
+        cacheRead * rate(price.cacheRead) +
+        cacheWrite * rate(price.cacheWrite) +
+        output * rate(price.output)) /
+      1e6
+    );
+  }
+
+  function statsFootText(view) {
+    const parts = ['仅统计本机已保存会话（不含云端）'];
+    const pricing = view && view.pricing;
+    if (pricing && view.hasPricing) {
+      const source = pricing.source || 'API 标价';
+      const date = pricing.fetchedAt ? `（${pricing.fetchedAt}）` : '';
+      parts.push(`等价 API 价格按 ${source}${date} 标价估算`);
+    }
+    if (view && view.unpricedModels && view.unpricedModels.length > 0) {
+      parts.push(`${view.unpricedModels.length} 个模型未收录`);
+    }
+    return parts.join(' · ');
+  }
+
+  function statsResetCountdown(resetAt) {
+    if (!resetAt) return '';
+    const ms = Date.parse(resetAt);
+    if (!Number.isFinite(ms)) return '';
+    const seconds = Math.floor((ms - Date.now()) / 1000);
+    if (seconds <= 0) return '即将重置';
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (days > 0) return `${days}天${hours}小时`;
+    if (hours > 0) return minutes > 0 ? `${hours}小时${minutes}分` : `${hours}小时`;
+    return `${Math.max(1, minutes)}分钟`;
+  }
+
+  function statsSegmented(className, options, active, onPick) {
+    const scopes = resolveScopes();
+    const built = settingsSeg(scopes, options, onPick);
+    if (className) {
+      for (const name of className.split(/\s+/)) if (name) built.seg.classList.add(name);
+    }
+    for (const item of built.items) {
+      const on = item.dataset.value === active;
+      item.classList.toggle('is-on', on);
+      item.setAttribute('aria-selected', String(on));
+    }
+    return built;
+  }
+
+  function hideStatsHeatTip() {
+    if (statsHeatTipEl) {
+      statsHeatTipEl.classList.remove('positioned');
+      statsHeatTipEl.setAttribute('aria-hidden', 'true');
+    }
+    if (statsUi) statsUi.heatTipCell = null;
+  }
+
+  function ensureStatsHeatTip() {
+    if (statsHeatTipEl && statsHeatTipEl.isConnected) return statsHeatTipEl;
+    const tip = document.createElement('div');
+    tip.className = 'ui-tip-surface ui-tip__bubble kw-stat-heat-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.setAttribute('aria-hidden', 'true');
+    const scope = scopeName('.ui-tip__bubble:not(.kw-stat-heat-tip)', 'data-v-5aac5305');
+    if (scope) tip.setAttribute(scope, '');
+    document.body.appendChild(tip);
+    statsHeatTipEl = tip;
+    return tip;
+  }
+
+  function showStatsHeatTip(cell) {
+    if (statsDayPopEl) return;
+    if (!cell || !cell.dataset.tip) return;
+    const tip = ensureStatsHeatTip();
+    if (tip.textContent !== cell.dataset.tip) tip.textContent = cell.dataset.tip;
+    tip.classList.add('positioned');
+    tip.setAttribute('aria-hidden', 'false');
+    const rect = cell.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    let left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(8, Math.min(window.innerWidth - tipRect.width - 8, left));
+    let top = rect.top - tipRect.height - 7;
+    if (top < 8) top = rect.bottom + 7;
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+    if (statsUi) statsUi.heatTipCell = cell;
+  }
+
+  function closeStatsDayPop() {
+    if (statsDayPopCell) statsDayPopCell.classList.remove('is-selected');
+    statsDayPopCell = null;
+    if (statsDayPopEl) {
+      statsDayPopEl.remove();
+      statsDayPopEl = null;
+    }
+  }
+
+  function openStatsDayPop(cell) {
+    if (!statsUi || !cell || !cell.dataset.day) return;
+    if (statsDayPopEl && statsDayPopCell === cell) {
+      closeStatsDayPop();
+      return;
+    }
+    closeStatsDayPop();
+    hideStatsHeatTip();
+    const view = computeStatsView(statsUi);
+    statsUi.view = view;
+    const day = cell.dataset.day;
+    const dayData = view.daily.get(day);
+    const pop = statsEl('div', 'kw-stat-day-pop');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', `${statsFullDay(day)}模型排行`);
+    const head = statsEl('div', 'kw-stat-day-head');
+    const title = statsEl('div', 'kw-stat-day-title');
+    title.append(
+      statsEl('span', 'kw-stat-side-dot'),
+      statsEl('span', 'kw-stat-day-date', statsMonthDay(day, view.today)),
+      statsEl('span', 'kw-stat-day-sub', '当日模型排行')
+    );
+    const close = statsEl('button', 'kw-stat-day-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', '关闭当日模型排行');
+    close.title = '关闭';
+    close.appendChild(statsIcon('close', 12));
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeStatsDayPop();
+    });
+    head.append(title, close);
+    pop.appendChild(head);
+
+    const rows = dayData
+      ? Object.entries(dayData.models)
+          .map(([model, values]) => {
+            const input = Math.max(0, Number(values && values[0]) || 0);
+            const output = Math.max(0, Number(values && values[1]) || 0);
+            const cache = Math.max(0, Number(values && values[2]) || 0);
+            const cacheWrite = Math.max(0, Number(values && values[3]) || 0);
+            const price =
+              view.pricing && view.pricing.models ? view.pricing.models[model] || null : null;
+            const cost = price
+              ? statsUsageCost({ input, output, cacheRead: cache, cacheWrite }, price)
+              : 0;
+            return {
+              model,
+              input,
+              output,
+              cache,
+              cacheWrite,
+              cost,
+              price,
+              total: input + output,
+              pct: dayData.total > 0 ? (input + output) / dayData.total : 0,
+            };
+          })
+          .filter((row) => row.total > 0)
+          .sort((a, b) => b.total - a.total)
+      : [];
+
+    const summary = statsEl('div', 'kw-stat-day-summary');
+    if (dayData && dayData.total > 0) {
+      summary.append('已用 ');
+      summary.appendChild(statsEl('b', '', `${statsFormatCompact(dayData.total)} tokens`));
+      if (dayData.messages > 0) {
+        summary.append(` · ${statsFormatInt(dayData.messages)} 条消息`);
+      }
+      if (dayData.pricedTokens > 0) {
+        summary.append(` · 约 ${statsFormatUsd(dayData.cost)}`);
+      }
+    } else {
+      summary.append('当日无用量记录');
+    }
+    pop.appendChild(summary);
+
+    if (rows.length > 0) {
+      const list = statsEl('div', 'kw-stat-day-rows');
+      rows.forEach((row, index) => {
+        const item = statsEl('div', 'kw-stat-day-row');
+        const color =
+          view.modelColors.get(row.model) || STATS_PALETTE[index % STATS_PALETTE.length];
+        const rank = statsEl('span', 'kw-stat-day-rank', String(index + 1));
+        const swatch = statsEl('span', 'kw-stat-model-swatch');
+        swatch.style.background = color;
+        const name = statsEl('span', 'kw-stat-day-name', statsModelName(row.model));
+        name.title = row.price
+          ? `${row.model} · 约 ${statsFormatUsd(row.cost)}（${statsPriceSummary(row.price)}）`
+          : row.model;
+        const value = statsEl('span', 'kw-stat-day-val');
+        value.append(
+          statsEl('b', '', statsFormatCompact(row.total)),
+          statsEl('span', 'kw-stat-day-pct', statsFormatPercent(row.pct * 100, 1))
+        );
+        item.append(rank, swatch, name, value);
+        const bar = statsEl('span', 'kw-stat-day-bar');
+        const fill = statsEl('span', 'kw-stat-day-fill');
+        fill.style.width = `${Math.max(2, Math.min(100, row.pct * 100))}%`;
+        fill.style.background = color;
+        bar.appendChild(fill);
+        item.appendChild(bar);
+        list.appendChild(item);
+      });
+      pop.appendChild(list);
+    } else {
+      pop.appendChild(statsEl('div', 'kw-stat-day-empty', '这一天还没有模型用量'));
+    }
+    pop.appendChild(statsEl('div', 'kw-stat-foot', statsFootText(view)));
+
+    statsDayPopEl = pop;
+    statsDayPopCell = cell;
+    cell.classList.add('is-selected');
+    document.body.appendChild(pop);
+    const rect = cell.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const margin = 8;
+    let left = rect.left + rect.width / 2 - popRect.width / 2;
+    left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+    let top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - margin) {
+      const above = rect.top - popRect.height - 8;
+      top = above >= margin ? above : Math.max(margin, window.innerHeight - popRect.height - margin);
+    }
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  function onStatsViewportChange() {
+    hideStatsHeatTip();
+    closeStatsDayPop();
+  }
+
+  function onStatsDocumentScroll(event) {
+    hideStatsHeatTip();
+    if (statsDayPopEl && event && event.target && typeof statsDayPopEl.contains === 'function') {
+      if (statsDayPopEl.contains(event.target)) return;
+    }
+    closeStatsDayPop();
+  }
+
+  function bindStatsHeatmapHover(grid, cellSelector = '.kw-stat-heat-cell') {
+    const pick = (event) => {
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return null;
+      const cell = target.closest(cellSelector);
+      return cell && grid.contains(cell) ? cell : null;
+    };
+    const move = (event) => {
+      if (statsDayPopEl) {
+        hideStatsHeatTip();
+        return;
+      }
+      const cell = pick(event);
+      if (!cell) {
+        hideStatsHeatTip();
+        return;
+      }
+      if (
+        statsHeatTipEl &&
+        statsHeatTipEl.classList.contains('positioned') &&
+        statsUi &&
+        statsUi.heatTipCell === cell
+      ) {
+        return;
+      }
+      showStatsHeatTip(cell);
+    };
+    grid.addEventListener('pointermove', move);
+    grid.addEventListener('pointerover', move);
+    grid.addEventListener('pointerleave', hideStatsHeatTip);
+    grid.addEventListener('pointercancel', hideStatsHeatTip);
+    grid.addEventListener('click', (event) => {
+      const cell = pick(event);
+      if (!cell) return;
+      event.stopPropagation();
+      openStatsDayPop(cell);
+    });
+  }
+
+  function createStatsUi() {
+    return {
+      tab: 'overview',
+      project: 'all',
+      includeHistory: true,
+      range: 'all',
+      showAllModels: false,
+      expanded: false,
+      data: null,
+      dataAt: 0,
+      dataLoading: false,
+      dataError: '',
+      quotaStatus: 'idle',
+      quotaReason: '',
+      quota: null,
+      quotaError: '',
+      quotaAt: 0,
+      account: null,
+      accountAt: 0,
+      accountLoading: false,
+      countdowns: [],
+      els: null,
+      view: null,
+      chartWrap: null,
+      chartSvg: null,
+      chartTip: null,
+      chartData: null,
+      selectEl: null,
+      menuEl: null,
+      triggerEl: null,
+      projectMenuOpen: false,
+      heatTipCell: null,
+      composerObserved: null,
+      pendingRender: false,
+    };
+  }
+
+  function statsEnabled() {
+    return state.stats !== false;
+  }
+
+  function statsStateBlock(kind, text, detail, buttonLabel, onClick) {
+    const box = statsEl('div', kind === 'error' ? 'kw-stat-error' : 'kw-stat-empty');
+    if (kind === 'loading') box.appendChild(statsEl('div', 'kw-stat-spinner'));
+    box.appendChild(statsEl('div', '', text));
+    if (detail) box.appendChild(statsEl('div', 'kw-stat-error-detail', detail));
+    if (buttonLabel && onClick) {
+      const scopes = resolveScopes();
+      box.appendChild(settingsButton(scopes, buttonLabel, onClick, 'secondary'));
+    }
+    return box;
+  }
+
+  function statsProjectName(projectId) {
+    if (!projectId || projectId === 'all' || !statsUi || !statsUi.data) return '全部项目';
+    const found = (statsUi.data.projects || []).find((item) => item.id === projectId);
+    return found ? found.name : '全部项目';
+  }
+
+  function closeStatsMenu() {
+    if (!statsUi) return;
+    statsUi.projectMenuOpen = false;
+    if (statsUi.menuEl && statsUi.menuEl.isConnected) statsUi.menuEl.hidden = true;
+    if (statsUi.selectEl && statsUi.selectEl.isConnected) statsUi.selectEl.classList.remove('is-open');
+    if (statsUi.triggerEl && statsUi.triggerEl.isConnected) {
+      statsUi.triggerEl.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function syncStatsComposerWidth() {
+    if (!statsShell) return 0;
+    const composer = document.querySelector('.empty-composer');
+    if (!composer) return 0;
+    const target = composer.querySelector('.composer-card') || composer;
+    const width = Math.round(target.getBoundingClientRect().width);
+    if (width > 0) {
+      const value = `${width}px`;
+      if (statsShell.style.getPropertyValue('--kw-stats-expanded-w') !== value) {
+        statsShell.style.setProperty('--kw-stats-expanded-w', value);
+      }
+      return width;
+    }
+    return 0;
+  }
+
+  function requestStatsBodyRender() {
+    if (!statsUi || !statsUi.els) return;
+    if (statsToggleAnim || statsRangeAnim) {
+      statsUi.pendingRender = true;
+      return;
+    }
+    renderStatsBody();
+  }
+
+  function cancelStatsRangeAnimation(discardDom = false) {
+    const anim = statsRangeAnim;
+    if (!anim) return;
+    statsRangeAnim = null;
+    if (anim.frame) window.cancelAnimationFrame(anim.frame);
+    anim.frame = 0;
+    if (anim.ghost) anim.ghost.remove();
+    if (statsShell) statsShell.classList.remove('is-reranging');
+    if (anim.cells) {
+      for (const cell of anim.cells) {
+        if (!cell) continue;
+        cell.classList.remove('kw-stat-viz-enter');
+        cell.style.removeProperty('animation-delay');
+      }
+    }
+    if (anim.heatmap) {
+      anim.heatmap.style.removeProperty('opacity');
+      anim.heatmap.style.removeProperty('transform');
+    }
+    if (!discardDom && anim.stage && anim.stage.parentNode) {
+      if (anim.heatmap && anim.heatmap.parentNode === anim.stage) {
+        anim.heatmap.style.removeProperty('margin-top');
+        anim.stage.parentNode.replaceChild(anim.heatmap, anim.stage);
+      } else {
+        anim.stage.remove();
+      }
+    }
+  }
+
+  function finishStatsRangeAnimation(anim) {
+    if (statsRangeAnim !== anim) return;
+    const pending = Boolean(statsUi && statsUi.pendingRender);
+    if (statsUi) statsUi.pendingRender = false;
+    cancelStatsRangeAnimation(false);
+    if (pending && statsUi && !statsToggleAnim) renderStatsBody();
+  }
+
+  function startStatsRangeSwitch(value) {
+    if (!statsUi || statsUi.range === value) return;
+    if (statsRangeAnim) cancelStatsRangeAnimation(false);
+    const oldHeatmap =
+      statsUi.els && statsUi.els.card ? statsUi.els.card.querySelector('.kw-stat-viz') : null;
+    const oldRect = oldHeatmap ? oldHeatmap.getBoundingClientRect() : null;
+    const canAnimate = Boolean(
+      statsUi.tab === 'overview' &&
+        !statsToggleAnim &&
+        statsShell &&
+        statsShell.isConnected &&
+        oldHeatmap &&
+        oldRect &&
+        oldRect.width > 0 &&
+        oldRect.height > 0
+    );
+    statsUi.projectMenuOpen = false;
+    if (!canAnimate) {
+      statsUi.range = value;
+      renderStatsBody();
+      return;
+    }
+    hideStatsHeatTip();
+    closeStatsDayPop();
+    const ghost = oldHeatmap.cloneNode(true);
+    ghost.classList.add('kw-stat-viz-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.left = `${oldRect.left}px`;
+    ghost.style.top = `${oldRect.top}px`;
+    ghost.style.width = `${oldRect.width}px`;
+    ghost.style.height = `${oldRect.height}px`;
+    for (const node of ghost.querySelectorAll('button')) node.tabIndex = -1;
+    document.body.appendChild(ghost);
+    statsUi.range = value;
+    statsUi.pendingRender = false;
+    renderStatsBody();
+    if (!statsUi || !statsUi.els || !statsUi.els.card) {
+      ghost.remove();
+      return;
+    }
+    const newHeatmap = statsUi.els.card.querySelector('.kw-stat-viz');
+    if (!newHeatmap || !newHeatmap.parentNode) {
+      ghost.remove();
+      return;
+    }
+    const newRect = newHeatmap.getBoundingClientRect();
+    if (!(newRect.height > 0)) {
+      ghost.remove();
+      return;
+    }
+    const heatMarginTop = parseFloat(getComputedStyle(newHeatmap).marginTop) || 0;
+    const stage = statsEl('div', 'kw-stat-viz-stage');
+    const parent = newHeatmap.parentNode;
+    parent.insertBefore(stage, newHeatmap);
+    stage.appendChild(newHeatmap);
+    stage.style.marginTop = `${heatMarginTop}px`;
+    newHeatmap.style.marginTop = '0px';
+    const fromHeight = oldRect.height;
+    const toHeight = newRect.height;
+    stage.style.height = `${fromHeight}px`;
+    if (statsShell) statsShell.classList.add('is-reranging');
+    const cells = Array.from(newHeatmap.querySelectorAll('.kw-stat-heat-cell, .kw-stat-bar-col'));
+    const maxDelay = 90;
+    const stepDelay = cells.length > 1 ? maxDelay / (cells.length - 1) : 0;
+    cells.forEach((cell, index) => {
+      cell.style.animationDelay = `${(index * stepDelay).toFixed(1)}ms`;
+      cell.classList.add('kw-stat-viz-enter');
+    });
+    const anim = {
+      frame: 0,
+      ghost,
+      stage,
+      heatmap: newHeatmap,
+      cells,
+      fromHeight,
+      toHeight,
+      startedAt: 0,
+    };
+    statsRangeAnim = anim;
+    const duration = 320;
+    const tick = (now) => {
+      if (statsRangeAnim !== anim) return;
+      if (!anim.startedAt) anim.startedAt = now;
+      const t = Math.max(0, Math.min(1, (now - anim.startedAt) / duration));
+      const eased = 1 - Math.pow(1 - t, 3);
+      if (stage.isConnected) {
+        const height = fromHeight + (toHeight - fromHeight) * eased;
+        stage.style.height = `${Math.max(0, height).toFixed(2)}px`;
+      }
+      if (ghost.isConnected) {
+        ghost.style.opacity = Math.max(0, 1 - eased).toFixed(3);
+        ghost.style.transform = `scale(${(1 - 0.02 * eased).toFixed(4)})`;
+      }
+      if (t < 1) {
+        anim.frame = window.requestAnimationFrame(tick);
+      } else {
+        anim.frame = 0;
+        finishStatsRangeAnimation(anim);
+      }
+    };
+    anim.frame = window.requestAnimationFrame(tick);
+  }
+
+  function measureStatsNaturalHeight(widthOverride, padOverride) {
+    if (!statsShell) return 0;
+    const card = statsUi && statsUi.els && statsUi.els.card;
+    const prevShellHeight = statsShell.style.height;
+    const prevCardHeight = card ? card.style.height : '';
+    const prevMaxWidth = statsShell.style.maxWidth;
+    const prevPadLeft = statsShell.style.paddingLeft;
+    const prevPadRight = statsShell.style.paddingRight;
+    if (widthOverride !== undefined) {
+      statsShell.style.maxWidth = `${widthOverride}px`;
+      statsShell.style.paddingLeft = `${padOverride}px`;
+      statsShell.style.paddingRight = `${padOverride}px`;
+    }
+    statsShell.style.height = 'auto';
+    if (card) card.style.height = 'auto';
+    const height = statsShell.getBoundingClientRect().height;
+    if (card) card.style.height = prevCardHeight;
+    statsShell.style.height = prevShellHeight;
+    statsShell.style.maxWidth = prevMaxWidth;
+    statsShell.style.paddingLeft = prevPadLeft;
+    statsShell.style.paddingRight = prevPadRight;
+    return height;
+  }
+
+  function captureStatsFlipRects() {
+    const map = new Map();
+    if (!statsUi || !statsUi.els || !statsUi.els.card) return map;
+    for (const el of statsUi.els.card.querySelectorAll('[data-kw-flip]')) {
+      const key = el.getAttribute('data-kw-flip');
+      if (!key || map.has(key)) continue;
+      map.set(key, el.getBoundingClientRect());
+    }
+    return map;
+  }
+
+  function prepareStatsFlip(firstRects, state, skipKeys) {
+    state.flips = [];
+    if (!statsUi || !statsUi.els || !statsUi.els.card) return;
+    for (const el of statsUi.els.card.querySelectorAll('[data-kw-flip]')) {
+      const key = el.getAttribute('data-kw-flip');
+      if (!key || (skipKeys && skipKeys.has(key))) continue;
+      const first = firstRects.get(key);
+      if (!first) continue;
+      const last = el.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      el.classList.add('kw-stat-flip-active');
+      el.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+      state.flips.push({ el, dx, dy });
+    }
+  }
+
+  function applyStatsFlipProgress(state, eased) {
+    if (!state.flips) return;
+    const remaining = 1 - eased;
+    for (const item of state.flips) {
+      if (!item.el || !item.el.isConnected) continue;
+      item.el.style.transform = `translate(${(item.dx * remaining).toFixed(2)}px, ${(item.dy * remaining).toFixed(2)}px)`;
+    }
+  }
+
+  function runStatsFrameLoop(state, token, duration, onFrame) {
+    return new Promise((resolve) => {
+      if (statsToggleAnim !== state || token !== statsToggleToken) {
+        resolve(false);
+        return;
+      }
+      state.resolve = resolve;
+      const start = performance.now();
+      const step = (now) => {
+        if (statsToggleAnim !== state || token !== statsToggleToken) {
+          resolve(false);
+          return;
+        }
+        const t = Math.max(0, Math.min(1, (now - start) / duration));
+        const eased = 1 - Math.pow(1 - t, 3);
+        onFrame(t, eased);
+        if (t < 1) {
+          state.frame = window.requestAnimationFrame(step);
+        } else {
+          state.frame = 0;
+          state.resolve = null;
+          resolve(true);
+        }
+      };
+      state.frame = window.requestAnimationFrame(step);
+    });
+  }
+
+  function cleanupStatsMorph(state) {
+    if (statsShell) {
+      statsShell.classList.remove('is-morphing');
+      statsShell.style.removeProperty('height');
+    }
+    if (state && state.split) {
+      state.split.style.removeProperty('grid-template-columns');
+      state.split.style.removeProperty('column-gap');
+      state.split = null;
+      state.splitParams = null;
+    }
+    if (state && state.wrapper) {
+      state.wrapper.style.removeProperty('width');
+      state.wrapper.style.removeProperty('transform');
+      state.wrapper = null;
+      state.wrapperAnim = null;
+    }
+    if (state && state.ghost) {
+      state.ghost.remove();
+      state.ghost = null;
+    }
+    if (state && state.animations) {
+      for (const anim of state.animations) {
+        try {
+          anim.cancel();
+        } catch {
+          // ignore
+        }
+      }
+      state.animations = [];
+    }
+    if (state && state.timers) {
+      for (const timer of state.timers) window.clearTimeout(timer);
+      state.timers = [];
+    }
+    if (state && state.flips) {
+      for (const item of state.flips) {
+        if (item.el) {
+          item.el.style.removeProperty('transform');
+          void item.el.offsetWidth;
+          item.el.classList.remove('kw-stat-flip-active');
+        }
+      }
+      state.flips = [];
+    }
+    if (state && state.side) {
+      state.side.style.removeProperty('opacity');
+      state.side.style.removeProperty('transform');
+      state.side = null;
+      state.sideDy = 0;
+    }
+    if (statsUi && statsUi.els && statsUi.els.card) {
+      for (const el of statsUi.els.card.querySelectorAll('.kw-stat-flip-active')) {
+        el.style.removeProperty('transform');
+        void el.offsetWidth;
+        el.classList.remove('kw-stat-flip-active');
+      }
+    }
+  }
+
+  function finalizeStatsToggle(state) {
+    cleanupStatsMorph(state);
+    if (statsShell) {
+      statsShell.classList.remove('is-stretching');
+      statsShell.style.removeProperty('max-width');
+      statsShell.style.removeProperty('height');
+      statsShell.style.removeProperty('padding-left');
+      statsShell.style.removeProperty('padding-right');
+    }
+  }
+
+  function cancelStatsToggleAnimation() {
+    const state = statsToggleAnim;
+    if (!state) return;
+    statsToggleAnim = null;
+    statsToggleToken += 1;
+    if (state.frame) window.cancelAnimationFrame(state.frame);
+    const resolve = state.resolve;
+    state.resolve = null;
+    finalizeStatsToggle(state);
+    if (resolve) resolve(false);
+  }
+
+  async function runStatsStretchPhase(state, token, expanding) {
+    if (!statsShell) return false;
+    const wrap = statsShell.parentElement;
+    const style = getComputedStyle(statsShell);
+    const rect = statsShell.getBoundingClientRect();
+    const wrapWidth = wrap ? wrap.getBoundingClientRect().width : window.innerWidth;
+    const composerWidth = syncStatsComposerWidth();
+    const fromWidth = Math.max(0, rect.width);
+    const fromPadLeft = parseFloat(style.paddingLeft) || 0;
+    const fromPadRight = parseFloat(style.paddingRight) || 0;
+    const toWidth = expanding
+      ? Math.min(wrapWidth, composerWidth > 0 ? composerWidth : wrapWidth)
+      : Math.min(wrapWidth, 560);
+    const toPad = expanding ? 0 : 14;
+    statsShell.classList.add('is-stretching');
+    statsShell.style.height = 'auto';
+    statsShell.style.maxWidth = `${fromWidth}px`;
+    statsShell.style.paddingLeft = `${fromPadLeft}px`;
+    statsShell.style.paddingRight = `${fromPadRight}px`;
+    const ok = await runStatsFrameLoop(state, token, 260, (_t, eased) => {
+      const width = fromWidth + (toWidth - fromWidth) * eased;
+      const padLeft = fromPadLeft + (toPad - fromPadLeft) * eased;
+      const padRight = fromPadRight + (toPad - fromPadRight) * eased;
+      statsShell.style.maxWidth = `${width.toFixed(2)}px`;
+      statsShell.style.paddingLeft = `${padLeft.toFixed(2)}px`;
+      statsShell.style.paddingRight = `${padRight.toFixed(2)}px`;
+    });
+    if (!ok) return false;
+    statsShell.classList.remove('is-stretching');
+    statsShell.style.maxWidth = `${toWidth}px`;
+    statsShell.style.paddingLeft = `${toPad}px`;
+    statsShell.style.paddingRight = `${toPad}px`;
+    return true;
+  }
+
+  async function runStatsExpandMorphPhase(state, token) {
+    if (!statsShell || !statsUi) return false;
+    const tab = statsUi.tab;
+    const firstRects = captureStatsFlipRects();
+    const fromHeight = statsShell.getBoundingClientRect().height;
+    statsShell.classList.add('is-morphing');
+    statsUi.expanded = true;
+    statsShell.classList.toggle('is-expanded', true);
+    renderStatsBody();
+    if (!statsShell || !statsUi || !statsUi.els || !statsUi.els.card) return false;
+    const card = statsUi.els.card;
+    const toHeight = measureStatsNaturalHeight();
+    statsShell.style.height = `${fromHeight}px`;
+    const duration = 300;
+    let splitParams = null;
+    let mainDy = 0;
+    if (tab === 'overview') {
+      const oldMain = firstRects.get('overview-main');
+      const newMain = card.querySelector('.kw-stat-overview-main');
+      if (oldMain && newMain) mainDy = oldMain.top - newMain.getBoundingClientRect().top;
+      const split = card.querySelector('.kw-stat-expanded-split');
+      const aside = card.querySelector('.kw-stat-side');
+      if (aside) {
+        aside.style.opacity = '0';
+        aside.style.transform = `translate(16px, ${mainDy.toFixed(2)}px)`;
+        state.side = aside;
+        state.sideDy = mainDy;
+      }
+      if (split) {
+        const splitRect = split.getBoundingClientRect();
+        const splitStyle = getComputedStyle(split);
+        const cols = splitStyle.gridTemplateColumns
+          .split(' ')
+          .map((value) => parseFloat(value))
+          .filter((value) => Number.isFinite(value));
+        if (cols.length === 2 && cols[1] > 10) {
+          const gapFinal = parseFloat(splitStyle.columnGap) || 14;
+          const sideFinal = cols[1];
+          const splitWidth = splitRect.width;
+          const leftFinal = Math.max(0, splitWidth - sideFinal - gapFinal);
+          splitParams = { split, splitWidth, leftFinal, sideFinal, gapFinal };
+          state.split = split;
+          state.splitParams = splitParams;
+          split.style.gridTemplateColumns = `${splitWidth}px 0px`;
+          split.style.columnGap = '0px';
+        }
+      }
+    }
+    prepareStatsFlip(firstRects, state);
+    const ok = await runStatsFrameLoop(state, token, duration, (_t, eased) => {
+      const height = fromHeight + (toHeight - fromHeight) * eased;
+      statsShell.style.height = `${Math.max(0, height).toFixed(2)}px`;
+      if (splitParams) {
+        const left = splitParams.splitWidth + (splitParams.leftFinal - splitParams.splitWidth) * eased;
+        const side = splitParams.sideFinal * eased;
+        const gap = splitParams.gapFinal * eased;
+        splitParams.split.style.gridTemplateColumns = `${left.toFixed(2)}px ${side.toFixed(2)}px`;
+        splitParams.split.style.columnGap = `${gap.toFixed(2)}px`;
+      }
+      applyStatsFlipProgress(state, eased);
+      if (state.side) {
+        state.side.style.opacity = eased.toFixed(3);
+        state.side.style.transform = `translate(${(16 * (1 - eased)).toFixed(2)}px, ${(state.sideDy * (1 - eased)).toFixed(2)}px)`;
+      }
+    });
+    if (!ok) return false;
+    cleanupStatsMorph(state);
+    return true;
+  }
+
+  async function runStatsCollapseMorphPhase(state, token) {
+    if (!statsShell || !statsUi) return false;
+    const tab = statsUi.tab;
+    const oldCard = statsUi.els.card;
+    const firstRects = captureStatsFlipRects();
+    const oldRect = statsShell.getBoundingClientRect();
+    const style = getComputedStyle(statsShell);
+    const fromWidth = oldRect.width;
+    const fromHeight = oldRect.height;
+    const fromPadLeft = parseFloat(style.paddingLeft) || 0;
+    const fromPadRight = parseFloat(style.paddingRight) || 0;
+    const oldMainRect = firstRects.get('overview-main') || null;
+    const oldSide = oldCard.querySelector('.kw-stat-side');
+    if (oldSide) {
+      const sr = oldSide.getBoundingClientRect();
+      const ghost = oldSide.cloneNode(true);
+      ghost.classList.add('kw-stat-side-ghost');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.left = `${sr.left}px`;
+      ghost.style.top = `${sr.top}px`;
+      ghost.style.width = `${sr.width}px`;
+      ghost.style.height = `${sr.height}px`;
+      for (const node of ghost.querySelectorAll('button, a, input, [tabindex]')) {
+        node.tabIndex = -1;
+      }
+      ghost.style.opacity = '1';
+      ghost.style.transform = 'translateX(0px)';
+      document.body.appendChild(ghost);
+      state.ghost = ghost;
+    }
+    statsShell.style.maxWidth = `${fromWidth}px`;
+    statsShell.style.paddingLeft = `${fromPadLeft}px`;
+    statsShell.style.paddingRight = `${fromPadRight}px`;
+    statsShell.style.height = `${fromHeight}px`;
+    statsShell.classList.add('is-morphing');
+    statsUi.expanded = false;
+    statsShell.classList.toggle('is-expanded', false);
+    renderStatsBody();
+    if (!statsShell || !statsUi || !statsUi.els || !statsUi.els.card) return false;
+    const newCard = statsUi.els.card;
+    const toHeight = measureStatsNaturalHeight();
+    statsShell.style.height = `${fromHeight}px`;
+    const duration = 300;
+    const skipKeys = new Set();
+    if (tab === 'overview' && oldMainRect) {
+      const newMain = newCard.querySelector('.kw-stat-overview-main');
+      if (newMain) {
+        const fullRect = newMain.getBoundingClientRect();
+        const fullWidth = fullRect.width;
+        const newTop = fullRect.top;
+        const oldWidth = oldMainRect.width;
+        const dy = oldMainRect.top - newTop;
+        newMain.style.width = `${oldWidth}px`;
+        newMain.style.transform = `translateY(${dy.toFixed(2)}px)`;
+        state.wrapper = newMain;
+        state.wrapperAnim = { fromWidth: oldWidth, toWidth: fullWidth, fromY: dy };
+        skipKeys.add('overview-main');
+      }
+    }
+    prepareStatsFlip(firstRects, state, skipKeys);
+    const ok = await runStatsFrameLoop(state, token, duration, (_t, eased) => {
+      const height = fromHeight + (toHeight - fromHeight) * eased;
+      statsShell.style.height = `${Math.max(0, height).toFixed(2)}px`;
+      if (state.wrapper && state.wrapperAnim) {
+        const wa = state.wrapperAnim;
+        const width = wa.fromWidth + (wa.toWidth - wa.fromWidth) * eased;
+        const y = wa.fromY * (1 - eased);
+        state.wrapper.style.width = `${width.toFixed(2)}px`;
+        state.wrapper.style.transform = `translateY(${y.toFixed(2)}px)`;
+      }
+      applyStatsFlipProgress(state, eased);
+      if (state.ghost) {
+        state.ghost.style.opacity = (1 - eased).toFixed(3);
+        state.ghost.style.transform = `translateX(${(18 * eased).toFixed(2)}px)`;
+      }
+    });
+    if (!ok) return false;
+    cleanupStatsMorph(state);
+    return true;
+  }
+
+  function finishStatsToggle(state) {
+    if (statsToggleAnim !== state) return;
+    statsToggleAnim = null;
+    const pending = Boolean(statsUi && statsUi.pendingRender);
+    if (statsUi) statsUi.pendingRender = false;
+    if (pending) requestStatsBodyRender();
+  }
+
+  async function toggleStatsExpanded() {
+    if (!statsUi || statsToggleAnim) return;
+    if (statsRangeAnim) cancelStatsRangeAnimation(false);
+    const expanding = !statsUi.expanded;
+    if (!statsShell) {
+      statsUi.expanded = expanding;
+      renderStatsBody();
+      return;
+    }
+    const tab = statsUi.tab;
+    const state = {
+      frame: 0,
+      resolve: null,
+      animations: [],
+      timers: [],
+      ghost: null,
+      wrapper: null,
+      wrapperAnim: null,
+      split: null,
+      splitParams: null,
+      flips: [],
+      side: null,
+      sideDy: 0,
+    };
+    statsToggleToken += 1;
+    const token = statsToggleToken;
+    statsToggleAnim = state;
+    if (
+      expanding &&
+      tab === 'overview' &&
+      (statsUi.quotaStatus === 'idle' ||
+        (statsUi.quotaStatus === 'ok' && Date.now() - statsUi.quotaAt > 60_000))
+    ) {
+      // Warm the quota while the width stretches so the sidebar is ready for the morph.
+      loadQuota(false);
+    }
+    if (tab === 'quota') {
+      const ok = await runStatsStretchPhase(state, token, expanding);
+      if (!ok || statsToggleAnim !== state) return;
+      statsUi.expanded = expanding;
+      statsShell.classList.toggle('is-expanded', expanding);
+      renderStatsBody();
+      finalizeStatsToggle(state);
+      finishStatsToggle(state);
+      return;
+    }
+    if (expanding) {
+      let ok = await runStatsStretchPhase(state, token, true);
+      if (!ok) return;
+      ok = await runStatsExpandMorphPhase(state, token);
+      if (!ok) return;
+    } else {
+      let ok = await runStatsCollapseMorphPhase(state, token);
+      if (!ok) return;
+      ok = await runStatsStretchPhase(state, token, false);
+      if (!ok) return;
+    }
+    finalizeStatsToggle(state);
+    finishStatsToggle(state);
+  }
+
+  function applyStatsWidth() {
+    syncStatsComposerWidth();
+    if (!statsShell) return;
+    if (statsToggleAnim) return;
+    statsShell.classList.toggle('is-expanded', Boolean(statsUi && statsUi.expanded));
+  }
+
+  function statsExpandButton() {
+    const button = statsEl('button', 'kw-stat-icon-btn');
+    button.dataset.kwFlip = 'expand-toggle';
+    button.type = 'button';
+    button.title = statsUi.expanded ? '收起统计面板' : '展开统计面板';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(Boolean(statsUi.expanded)));
+    button.appendChild(statsIcon('expand', 14));
+    button.addEventListener('click', () => {
+      if (!statsUi) return;
+      toggleStatsExpanded();
+    });
+    return button;
+  }
+
+  function buildStatsFilters(withExpand = false) {
+    const row = statsEl('div', 'kw-stat-filters');
+    if (!statsUi) return row;
+    const data = statsUi.data;
+    const counts = new Map();
+    for (const session of (data && data.sessions) || []) {
+      counts.set(session.project, (counts.get(session.project) || 0) + 1);
+    }
+    const projects = (data && data.projects) || [];
+    const options = [
+      { id: 'all', name: '全部项目', count: (data && data.sessions ? data.sessions.length : 0) },
+      ...projects.map((project) => ({
+        id: project.id,
+        name: project.name || '未命名项目',
+        count: counts.get(project.id) || 0,
+      })),
+    ];
+
+    const select = statsEl('div', 'kw-stat-select');
+    select.dataset.kwFlip = 'filters-project';
+    if (statsUi.projectMenuOpen) select.classList.add('is-open');
+    const trigger = statsEl('button', 'kw-stat-select-btn');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', String(Boolean(statsUi.projectMenuOpen)));
+    const label = statsEl('span', 'kw-stat-select-label', statsProjectName(statsUi.project));
+    label.title = label.textContent;
+    trigger.appendChild(label);
+    trigger.appendChild(statsIcon('chevron', 13));
+
+    const menu = statsEl('div', 'kw-stat-menu');
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', '按项目筛选');
+    menu.hidden = !statsUi.projectMenuOpen;
+    for (const option of options) {
+      const item = statsEl('button', 'kw-stat-menu-item');
+      item.type = 'button';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.id === statsUi.project));
+      if (option.id === statsUi.project) item.classList.add('is-on');
+      item.appendChild(statsEl('span', '', option.name));
+      item.appendChild(statsEl('small', '', String(option.count)));
+      item.title = option.name;
+      item.addEventListener('click', () => {
+        if (!statsUi) return;
+        statsUi.project = option.id;
+        statsUi.projectMenuOpen = false;
+        renderStatsBody();
+      });
+      menu.appendChild(item);
+    }
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!statsUi) return;
+      statsUi.projectMenuOpen = !statsUi.projectMenuOpen;
+      select.classList.toggle('is-open', statsUi.projectMenuOpen);
+      menu.hidden = !statsUi.projectMenuOpen;
+      trigger.setAttribute('aria-expanded', String(statsUi.projectMenuOpen));
+    });
+    select.append(trigger, menu);
+    statsUi.selectEl = select;
+    statsUi.triggerEl = trigger;
+    statsUi.menuEl = menu;
+    row.appendChild(select);
+
+    const hist = statsEl('button', 'kw-stat-chip');
+    hist.dataset.kwFlip = 'filters-history';
+    hist.type = 'button';
+    hist.setAttribute('aria-pressed', String(Boolean(statsUi.includeHistory)));
+    hist.title = '包含已归档的历史会话';
+    hist.append(statsIcon('branch', 13), statsEl('span', '', '含历史'));
+    hist.addEventListener('click', () => {
+      if (!statsUi) return;
+      statsUi.includeHistory = !statsUi.includeHistory;
+      renderStatsBody();
+    });
+    row.appendChild(hist);
+
+    const rangeSeg = statsSegmented(
+      'kw-stat-range',
+      [
+        { value: 'all', label: '全部' },
+        { value: '30d', label: '30天' },
+        { value: '7d', label: '7天' },
+      ],
+      statsUi.range,
+      (value) => {
+        if (!statsUi) return;
+        startStatsRangeSwitch(value);
+      }
+    );
+    rangeSeg.seg.dataset.kwFlip = 'filters-range';
+    row.appendChild(rangeSeg.seg);
+
+    if (withExpand) row.appendChild(statsExpandButton());
+    return row;
+  }
+
+  function computeStatsView(ui) {
+    const data = ui.data;
+    const today = statsLocalDay(new Date());
+    const cutoff = statsRangeCutoff(ui.range, today);
+    const pricingModels =
+      data && data.pricing && data.pricing.models && typeof data.pricing.models === 'object'
+        ? data.pricing.models
+        : {};
+    const view = {
+      data,
+      today,
+      cutoff,
+      range: ui.range === '7d' || ui.range === '30d' ? ui.range : 'all',
+      daily: new Map(),
+      modelMap: new Map(),
+      modelRows: [],
+      modelColors: new Map(),
+      pricing: data && data.pricing ? data.pricing : null,
+      hasPricing: Object.keys(pricingModels).length > 0,
+      totalInput: 0,
+      totalOutput: 0,
+      totalCache: 0,
+      totalTokens: 0,
+      totalCost: 0,
+      pricedTokens: 0,
+      unpricedTokens: 0,
+      unpricedModels: [],
+      unpricedSet: new Set(),
+      totalModels: 0,
+      pricedModels: 0,
+      totalMessages: 0,
+      mainTokens: 0,
+      subTokens: 0,
+      mainPct: 0,
+      subPct: 0,
+      cacheHit: 0,
+      activeDays: 0,
+      mostUsed: null,
+      currentSessions: 0,
+      historySessions: 0,
+      sessionCount: 0,
+    };
+    if (!data) return view;
+
+    const projectIds =
+      ui.project === 'all' ? (data.projects || []).map((item) => item.id) : [ui.project];
+    for (const projectId of projectIds) {
+      const scope = data.buckets && data.buckets[projectId];
+      if (!scope) continue;
+      for (const flag of ['current', 'history']) {
+        if (flag === 'history' && !ui.includeHistory) continue;
+        const days = scope[flag];
+        if (!days) continue;
+        for (const [day, bucket] of Object.entries(days)) {
+          if (!bucket || (cutoff && day < cutoff)) continue;
+          const messages = Math.max(0, Number(bucket.messages) || 0);
+          const mainTokens = Math.max(0, Number(bucket.mainTokens) || 0);
+          const subTokens = Math.max(0, Number(bucket.subTokens) || 0);
+          let dayData = view.daily.get(day);
+          if (!dayData) {
+            dayData = {
+              models: {},
+              messages: 0,
+              mainTokens: 0,
+              subTokens: 0,
+              total: 0,
+              cost: 0,
+              pricedTokens: 0,
+            };
+            view.daily.set(day, dayData);
+          }
+          dayData.messages += messages;
+          dayData.mainTokens += mainTokens;
+          dayData.subTokens += subTokens;
+          view.totalMessages += messages;
+          view.mainTokens += mainTokens;
+          view.subTokens += subTokens;
+          for (const [model, values] of Object.entries(bucket.models || {})) {
+            if (!Array.isArray(values)) continue;
+            const input = Math.max(0, Number(values[0]) || 0);
+            const output = Math.max(0, Number(values[1]) || 0);
+            const cache = Math.max(0, Number(values[2]) || 0);
+            const cacheWrite = Math.max(0, Number(values[3]) || 0);
+            const total = input + output;
+            const price = pricingModels[model] || null;
+            const cost = price
+              ? statsUsageCost({ input, output, cacheRead: cache, cacheWrite }, price)
+              : 0;
+            dayData.total += total;
+            dayData.cost += cost;
+            if (price) dayData.pricedTokens += total;
+            const dayModel = dayData.models[model] || [0, 0, 0, 0];
+            dayModel[0] += input;
+            dayModel[1] += output;
+            dayModel[2] += cache;
+            dayModel[3] += cacheWrite;
+            dayData.models[model] = dayModel;
+            const modelEntry =
+              view.modelMap.get(model) || {
+                model,
+                input: 0,
+                output: 0,
+                cacheRead: 0,
+                cacheWrite: 0,
+                cost: 0,
+                price: null,
+                priced: false,
+              };
+            modelEntry.input += input;
+            modelEntry.output += output;
+            modelEntry.cacheRead += cache;
+            modelEntry.cacheWrite += cacheWrite;
+            if (price) {
+              modelEntry.price = price;
+              modelEntry.priced = true;
+              modelEntry.cost += cost;
+              view.pricedTokens += total;
+              view.totalCost += cost;
+            } else {
+              view.unpricedTokens += total;
+              view.unpricedSet.add(model);
+            }
+            view.modelMap.set(model, modelEntry);
+            view.totalInput += input;
+            view.totalOutput += output;
+            view.totalCache += cache;
+          }
+        }
+      }
+    }
+
+    for (const session of data.sessions || []) {
+      if (ui.project !== 'all' && session.project !== ui.project) continue;
+      if (cutoff) {
+        const days = Array.isArray(session.days) ? session.days : [];
+        if (!days.some((day) => day >= cutoff)) continue;
+      }
+      if (session.archived) view.historySessions += 1;
+      else view.currentSessions += 1;
+    }
+    view.sessionCount = ui.includeHistory
+      ? view.currentSessions + view.historySessions
+      : view.currentSessions;
+    view.totalTokens = view.totalInput + view.totalOutput;
+    view.cacheHit = view.totalInput > 0 ? view.totalCache / view.totalInput : 0;
+    view.activeDays = view.daily.size;
+    view.mainPct =
+      view.totalTokens > 0 ? Math.round((view.mainTokens / view.totalTokens) * 100) : 0;
+    view.subPct = view.totalTokens > 0 ? Math.max(0, 100 - view.mainPct) : 0;
+    view.unpricedModels = [...view.unpricedSet];
+    delete view.unpricedSet;
+
+    const rows = [...view.modelMap.values()]
+      .map((entry) => {
+        const total = entry.input + entry.output;
+        return {
+          ...entry,
+          total,
+          cacheHit: entry.input > 0 ? entry.cacheRead / entry.input : 0,
+        };
+      })
+      .sort((a, b) => b.total - a.total);
+    const modelTokenTotal = rows.reduce((sum, item) => sum + item.total, 0);
+    rows.forEach((item, index) => {
+      item.index = index;
+      item.color = STATS_PALETTE[index % STATS_PALETTE.length];
+      item.pct = modelTokenTotal > 0 ? item.total / modelTokenTotal : 0;
+    });
+    view.modelRows = rows;
+    view.modelColors = new Map(rows.map((item) => [item.model, item.color]));
+    view.mostUsed = rows[0] || null;
+    view.totalModels = rows.length;
+    view.pricedModels = rows.filter((item) => item.price).length;
+    return view;
+  }
+
+  function statsCell(label, value, hint, title) {
+    const cell = statsEl('div', 'kw-stat-cell');
+    cell.appendChild(statsEl('div', 'kw-stat-cell-label', label));
+    const valueEl = statsEl('div', 'kw-stat-cell-value', value);
+    if (title) valueEl.title = title;
+    cell.appendChild(valueEl);
+    if (hint) cell.appendChild(statsEl('div', 'kw-stat-cell-hint', hint));
+    return cell;
+  }
+
+  function buildStatsHeatmap(view) {
+    const todayDay = view.today || statsLocalDay(new Date());
+    const todayDate = statsParseDay(todayDay);
+    const dow = (todayDate.getDay() + 6) % 7;
+    const startDate = new Date(
+      todayDate.getFullYear(),
+      todayDate.getMonth(),
+      todayDate.getDate() - ((STATS_HEAT_WEEKS - 1) * 7 + dow),
+      12
+    );
+    const cells = [];
+    for (let col = 0; col < STATS_HEAT_WEEKS; col += 1) {
+      for (let row = 0; row < 7; row += 1) {
+        const date = new Date(
+          startDate.getFullYear(),
+          startDate.getMonth(),
+          startDate.getDate() + col * 7 + row,
+          12
+        );
+        cells.push({ day: statsLocalDay(date), date });
+      }
+    }
+    let maxDay = 0;
+    for (const item of cells) {
+      const dayData = view.daily.get(item.day);
+      const total = dayData ? dayData.total : 0;
+      if (total > maxDay) maxDay = total;
+    }
+    const grid = statsEl('div', 'kw-stat-heatmap kw-stat-viz');
+    grid.dataset.range = 'all';
+    grid.dataset.layout = 'calendar';
+    for (const item of cells) {
+      const dayData = view.daily.get(item.day);
+      const tokens = dayData ? dayData.total : 0;
+      let level = 0;
+      if (tokens > 0 && maxDay > 0) {
+        const ratio = tokens / maxDay;
+        level = ratio > 0.78 ? 5 : ratio > 0.5 ? 4 : ratio > 0.28 ? 3 : ratio > 0.12 ? 2 : 1;
+      }
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'kw-stat-heat-cell';
+      cell.tabIndex = -1;
+      cell.dataset.level = String(level);
+      cell.dataset.day = item.day;
+      const dateLabel = `${item.date.getMonth() + 1}月${item.date.getDate()}日`;
+      let tipText = tokens > 0 ? `${dateLabel} · 已用 ${statsFormatCompact(tokens)} tokens` : `${dateLabel} · 无记录`;
+      if (dayData && dayData.pricedTokens > 0) {
+        tipText += ` · 约 ${statsFormatUsd(dayData.cost)}`;
+      }
+      cell.dataset.tip = tipText;
+      cell.setAttribute('aria-label', cell.dataset.tip);
+      grid.appendChild(cell);
+    }
+    grid.setAttribute('aria-label', '近 30 周 Token 使用热力图');
+    bindStatsHeatmapHover(grid);
+    return grid;
+  }
+
+  function buildStatsDailyBars(view, range) {
+    const isWeek = range === '7d';
+    const count = isWeek ? 7 : 30;
+    const today = view.today || statsLocalDay(new Date());
+    const days = statsLastDays(today, count);
+    const rows = days.map((day) => {
+      const dayData = view.daily.get(day);
+      const tokens = dayData ? dayData.total : 0;
+      return { day, dayData, tokens };
+    });
+    let maxTotal = 0;
+    for (const row of rows) {
+      if (row.tokens > maxTotal) maxTotal = row.tokens;
+    }
+    const niceMax = statsNiceMax(maxTotal);
+    const chart = statsEl('div', 'kw-stat-bars kw-stat-viz');
+    chart.dataset.range = range;
+    chart.dataset.layout = 'bars';
+    chart.style.setProperty('--kw-bar-cols', String(count));
+    chart.setAttribute('role', 'img');
+    chart.setAttribute(
+      'aria-label',
+      isWeek ? '近 7 天每日 Token 用量柱状图' : '近 30 天每日 Token 用量柱状图'
+    );
+    const plot = statsEl('div', 'kw-stat-bar-plot');
+    for (const row of rows) {
+      const col = document.createElement('button');
+      col.type = 'button';
+      col.className = 'kw-stat-bar-col';
+      col.tabIndex = -1;
+      col.dataset.day = row.day;
+      const dateLabel = statsMonthDay(row.day, today);
+      let tipText =
+        row.tokens > 0
+          ? `${dateLabel} · 已用 ${statsFormatCompact(row.tokens)} tokens`
+          : `${dateLabel} · 无记录`;
+      if (row.dayData && row.dayData.pricedTokens > 0) {
+        tipText += ` · 约 ${statsFormatUsd(row.dayData.cost)}`;
+      }
+      col.dataset.tip = tipText;
+      col.setAttribute('aria-label', tipText);
+      const fill = statsEl('span', 'kw-stat-bar-fill');
+      if (row.tokens > 0) {
+        const pct = Math.max(2, Math.min(100, (row.tokens / niceMax) * 100));
+        fill.style.height = `${pct.toFixed(2)}%`;
+      } else {
+        fill.classList.add('is-zero');
+      }
+      col.appendChild(fill);
+      plot.appendChild(col);
+    }
+    chart.appendChild(plot);
+    const axis = statsEl('div', 'kw-stat-bar-axis');
+    const labelIndexes = isWeek
+      ? days.map((_, index) => index)
+      : [0, 6, 12, 18, 24, count - 1];
+    for (const index of labelIndexes) {
+      if (index < 0 || index >= days.length) continue;
+      const label = statsEl('span', 'kw-stat-bar-axis-label', statsShortDay(days[index]));
+      if (!isWeek && index === 0) {
+        label.style.left = '0';
+      } else if (!isWeek && index === count - 1) {
+        label.style.left = '100%';
+        label.style.transform = 'translateX(-100%)';
+      } else {
+        label.style.left = `${(((index + 0.5) / count) * 100).toFixed(2)}%`;
+        label.style.transform = 'translateX(-50%)';
+      }
+      axis.appendChild(label);
+    }
+    chart.appendChild(axis);
+    bindStatsHeatmapHover(chart, '.kw-stat-bar-col');
+    return chart;
+  }
+
+  function buildStatsOverviewContent() {
+    const frag = document.createDocumentFragment();
+    if (!statsUi.data) {
+      if (statsUi.dataLoading) {
+        frag.appendChild(statsStateBlock('loading', '正在读取本机会话统计…'));
+      } else if (statsUi.dataError) {
+        frag.appendChild(
+          statsStateBlock(
+            'error',
+            '统计加载失败',
+            statsUi.dataError,
+            '重试',
+            () => loadStatsData(true)
+          )
+        );
+      } else {
+        frag.appendChild(statsStateBlock('loading', '正在读取本机会话统计…'));
+      }
+      return frag;
+    }
+    const view = computeStatsView(statsUi);
+    statsUi.view = view;
+    const grid = statsEl('div', 'kw-stat-grid');
+    grid.appendChild(
+      statsCell(
+        '会话数',
+        statsFormatInt(view.sessionCount),
+        `当前 ${statsFormatInt(view.currentSessions)} · 历史 ${statsFormatInt(view.historySessions)}`
+      )
+    );
+    grid.appendChild(statsCell('消息数', statsFormatInt(view.totalMessages)));
+    grid.appendChild(
+      statsCell(
+        'Token 总量',
+        statsFormatCompact(view.totalTokens),
+        view.totalTokens > 0
+          ? `主会话 ${view.mainPct}% · 子代理 ${view.subPct}%`
+          : '暂无用量'
+      )
+    );
+    grid.appendChild(statsCell('活跃天数', statsFormatInt(view.activeDays)));
+    grid.appendChild(
+      statsCell(
+        '缓存命中率',
+        view.totalInput > 0 ? statsFormatPercent(view.cacheHit * 100, 1) : '—',
+        '仅本地'
+      )
+    );
+    grid.appendChild(
+      statsCell(
+        '最常用模型',
+        view.mostUsed ? statsModelName(view.mostUsed.model) : '—',
+        '',
+        view.mostUsed ? view.mostUsed.model : ''
+      )
+    );
+    frag.appendChild(grid);
+    frag.appendChild(
+      view.range === '7d' || view.range === '30d'
+        ? buildStatsDailyBars(view, view.range)
+        : buildStatsHeatmap(view)
+    );
+
+    const book = statsEl('div', 'kw-stat-book');
+    book.append('你的 Token 用量相当于 ');
+    const pickedBook = statsPickReferenceBook(
+      statsUi.data && Array.isArray(statsUi.data.books) ? statsUi.data.books : STATS_BOOKS,
+      view.totalTokens
+    );
+    if (pickedBook) {
+      book.appendChild(statsEl('strong', '', statsFormatInt(pickedBook.count)));
+      book.append(` 本《${pickedBook.name}》`);
+      book.title = `从 ${statsFormatInt(pickedBook.totalBooks)} 本参考书中随机选择较长书目对比（每本约 ${statsFormatInt(
+        pickedBook.tokens
+      )} tokens，折算册数保持在较小范围）`;
+    } else {
+      book.append('—');
+    }
+    if (view.hasPricing) {
+      book.append('，等价 API 价格约 ');
+      const canFormat = view.totalTokens === 0 || view.pricedTokens > 0;
+      const priceEl = statsEl('strong', '', canFormat ? statsFormatUsd(view.totalCost) : '—');
+      const hints = [];
+      if (view.pricing && view.pricing.source) hints.push(`按 ${view.pricing.source} API 标价估算`);
+      if (view.pricing && view.pricing.fetchedAt) hints.push(`价格库更新于 ${view.pricing.fetchedAt}`);
+      if (view.unpricedModels.length > 0) {
+        hints.push(`未收录：${view.unpricedModels.map((name) => statsModelName(name)).join('、')}`);
+      }
+      if (hints.length > 0) priceEl.title = hints.join(' · ');
+      book.appendChild(priceEl);
+    }
+    book.append('。');
+    frag.appendChild(book);
+
+    frag.appendChild(statsEl('div', 'kw-stat-foot', statsFootText(view)));
+    return frag;
+  }
+
+  function buildStatsOverviewTab() {
+    const frag = document.createDocumentFragment();
+    frag.appendChild(buildStatsFilters(true));
+    const main = statsEl('div', 'kw-stat-overview-main');
+    main.dataset.kwFlip = 'overview-main';
+    main.appendChild(buildStatsOverviewContent());
+    frag.appendChild(main);
+    return frag;
+  }
+
+  function buildStatsOverviewExpanded() {
+    const split = statsEl('div', 'kw-stat-expanded-split');
+    const main = statsEl('div', 'kw-stat-overview-main');
+    main.dataset.kwFlip = 'overview-main';
+    main.appendChild(buildStatsOverviewContent());
+    split.append(main, buildStatsQuotaSidebar());
+    statsQueueQuotaLoad();
+    return split;
+  }
+
+  function statsNiceMax(maxValue) {
+    if (!(maxValue > 0)) return 100;
+    const rough = maxValue / 4;
+    const mag = 10 ** Math.floor(Math.log10(rough));
+    const norm = rough / mag;
+    const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+    return step * 4;
+  }
+
+  function statsSmoothPath(points) {
+    if (!points.length) return '';
+    if (points.length === 1) return `M${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+    let d = `M${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const p0 = points[i - 1] || points[i];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[i + 2] || p2;
+      const c1x = p1.x + (p2.x - p0.x) / 6;
+      const c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6;
+      const c2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+    }
+    return d;
+  }
+
+  function statsBuildBuckets(view, ui) {
+    const today = view.today;
+    const daily = view.daily;
+    const modeMap = { day: 'day', week: 'week', month: 'month' };
+    let mode = modeMap.day;
+    let buckets = [];
+
+    const addDayData = (bucket, dayData) => {
+      if (!bucket || !dayData) return;
+      bucket.total += dayData.total;
+      bucket.cost += dayData.cost || 0;
+      bucket.pricedTokens += dayData.pricedTokens || 0;
+      for (const [model, values] of Object.entries(dayData.models)) {
+        if (!Array.isArray(values)) continue;
+        const tokens = Math.max(0, Number(values[0]) || 0) + Math.max(0, Number(values[1]) || 0);
+        if (tokens > 0) bucket.models[model] = (bucket.models[model] || 0) + tokens;
+      }
+    };
+
+    const makeDayBucket = (day) => {
+      const bucket = {
+        startDay: day,
+        endDay: day,
+        label: statsMonthDay(day, today),
+        fullLabel: statsFullDay(day),
+        total: 0,
+        cost: 0,
+        pricedTokens: 0,
+        models: {},
+      };
+      addDayData(bucket, daily.get(day));
+      return bucket;
+    };
+
+    if (ui.range === '7d' || ui.range === '30d') {
+      const days = statsLastDays(today, ui.range === '7d' ? 7 : 30);
+      buckets = days.map(makeDayBucket);
+      return { mode, buckets };
+    }
+
+    const days = [...daily.keys()].sort();
+    if (days.length === 0) {
+      buckets = statsLastDays(today, 14).map(makeDayBucket);
+      return { mode, buckets };
+    }
+    const first = statsParseDay(days[0]);
+    const last = statsParseDay(today);
+    const span = Math.max(1, Math.round((last - first) / 86400000) + 1);
+    if (span <= 31) {
+      const count = Math.min(31, span);
+      buckets = statsLastDays(today, count).map(makeDayBucket);
+      return { mode, buckets };
+    }
+    if (span <= 240) {
+      mode = modeMap.week;
+      const count = Math.ceil(span / 7);
+      for (let i = count - 1; i >= 0; i -= 1) {
+        const endDay = statsAddDays(today, -i * 7);
+        const startDay = statsAddDays(endDay, -6);
+        buckets.push({
+          startDay,
+          endDay,
+          label: statsMonthDay(startDay, today),
+          fullLabel: `${statsMonthDay(startDay, today)} – ${statsMonthDay(endDay, today)}`,
+          total: 0,
+          cost: 0,
+          pricedTokens: 0,
+          models: {},
+        });
+      }
+      for (const [day, dayData] of daily.entries()) {
+        const bucket = buckets.find((item) => day >= item.startDay && day <= item.endDay);
+        if (bucket) addDayData(bucket, dayData);
+      }
+      return { mode, buckets };
+    }
+
+    mode = modeMap.month;
+    const firstDate = statsParseDay(days[0]);
+    const lastDate = statsParseDay(today);
+    let year = firstDate.getFullYear();
+    let month = firstDate.getMonth();
+    while (year < lastDate.getFullYear() || (year === lastDate.getFullYear() && month <= lastDate.getMonth())) {
+      const start = new Date(year, month, 1, 12);
+      const end = new Date(year, month + 1, 0, 12);
+      const startDay = statsLocalDay(start);
+      const endDay = statsLocalDay(end);
+      buckets.push({
+        startDay,
+        endDay,
+        label:
+          year === lastDate.getFullYear()
+            ? `${month + 1}月`
+            : `${String(year).slice(-2)}年${month + 1}月`,
+        fullLabel: `${year}年${month + 1}月`,
+        total: 0,
+        cost: 0,
+        pricedTokens: 0,
+        models: {},
+      });
+      month += 1;
+      if (month > 11) {
+        month = 0;
+        year += 1;
+      }
+    }
+    for (const [day, dayData] of daily.entries()) {
+      const bucket = buckets.find((item) => day >= item.startDay && day <= item.endDay);
+      if (bucket) addDayData(bucket, dayData);
+    }
+    return { mode, buckets };
+  }
+
+  function statsShowChartTip(event) {
+    if (!statsUi || !statsUi.chartSvg || !statsUi.chartTip || !statsUi.chartData) return;
+    const info = statsUi.chartData;
+    const { buckets, width, height, plotLeft, plotBottom, plotH, step, niceMax, left } = info;
+    if (!buckets.length) return;
+    const rect = statsUi.chartSvg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const localX = ((event.clientX - rect.left) * width) / rect.width;
+    const index = Math.max(0, Math.min(buckets.length - 1, Math.floor((localX - plotLeft) / step)));
+    const bucket = buckets[index];
+    const tip = statsUi.chartTip;
+    tip.replaceChildren();
+    tip.appendChild(statsEl('div', 'kw-stat-tooltip-title', bucket.fullLabel));
+    const entries = Object.entries(bucket.models)
+      .filter(([, value]) => value > 0)
+      .sort((a, b) => b[1] - a[1]);
+    if (entries.length === 0) {
+      const row = statsEl('div', 'kw-stat-tooltip-row', '无用量记录');
+      tip.appendChild(row);
+    } else {
+      const totalRow = statsEl('div', 'kw-stat-tooltip-row');
+      totalRow.append('总计');
+      const strong = statsEl('b', '', `${statsFormatCompact(bucket.total)} tokens`);
+      totalRow.appendChild(strong);
+      tip.appendChild(totalRow);
+      if (bucket.pricedTokens > 0) {
+        const costRow = statsEl('div', 'kw-stat-tooltip-row');
+        costRow.append('等价 API 价格');
+        costRow.appendChild(statsEl('b', '', statsFormatUsd(bucket.cost)));
+        tip.appendChild(costRow);
+      }
+      for (const [model, tokens] of entries.slice(0, 4)) {
+        const row = statsEl('div', 'kw-stat-tooltip-row');
+        const dot = statsEl('span', 'kw-stat-tooltip-dot');
+        dot.style.background = (statsUi.view && statsUi.view.modelColors.get(model)) || '#62cfff';
+        row.append(dot, document.createTextNode(statsModelName(model)));
+        row.appendChild(statsEl('b', '', statsFormatCompact(tokens)));
+        tip.appendChild(row);
+      }
+      if (entries.length > 4) {
+        tip.appendChild(statsEl('div', 'kw-stat-tooltip-row', `另 ${entries.length - 4} 个模型`));
+      }
+    }
+    const x = (plotLeft + step * (index + 0.5)) / width * (statsUi.chartWrap ? statsUi.chartWrap.clientWidth : width);
+    const y = ((plotBottom - (bucket.total / niceMax) * plotH) / height) * (statsUi.chartWrap ? statsUi.chartWrap.clientHeight : height);
+    const tipWidth = tip.offsetWidth || 150;
+    const wrapWidth = statsUi.chartWrap ? statsUi.chartWrap.clientWidth : width;
+    const leftPx = Math.max(tipWidth / 2 + 6, Math.min(wrapWidth - tipWidth / 2 - 6, x));
+    tip.style.left = `${Math.round(leftPx)}px`;
+    tip.style.top = `${Math.round(Math.max(34, y - 8))}px`;
+    tip.classList.add('is-on');
+  }
+
+  function statsHideChartTip() {
+    if (statsUi && statsUi.chartTip) statsUi.chartTip.classList.remove('is-on');
+  }
+
+  function drawStatsChart() {
+    if (destroyed || !statsUi || statsUi.tab !== 'models') return;
+    const wrap = statsUi.chartWrap;
+    const svg = statsUi.chartSvg;
+    const tip = statsUi.chartTip;
+    if (!wrap || !svg || !svg.isConnected) return;
+    const width = Math.round(wrap.clientWidth || 0);
+    const height = Math.round(wrap.clientHeight || 160);
+    if (width < 80 || height < 60) return;
+    const view = statsUi.view || computeStatsView(statsUi);
+    const built = statsBuildBuckets(view, statsUi);
+    const buckets = built.buckets;
+    if (!buckets.length) return;
+
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    const make = (tag, attrs) => {
+      const node = document.createElementNS(STATS_SVG_NS, tag);
+      if (attrs) {
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+      }
+      return node;
+    };
+    const textColor = 'color-mix(in srgb, var(--color-text, #ffffff) 55%, transparent)';
+    const faintColor = 'color-mix(in srgb, var(--color-text, #ffffff) 38%, transparent)';
+    const gridColor = 'color-mix(in srgb, var(--color-text, #ffffff) 10%, transparent)';
+
+    const plotLeft = 44;
+    const plotRight = width - 8;
+    const plotTop = 10;
+    const plotBottom = height - 23;
+    const plotW = Math.max(10, plotRight - plotLeft);
+    const plotH = Math.max(10, plotBottom - plotTop);
+    const maxTotal = Math.max(0, ...buckets.map((bucket) => bucket.total));
+    const niceMax = statsNiceMax(maxTotal);
+    const step = plotW / buckets.length;
+
+    const defs = make('defs');
+    const gradient = make('linearGradient', {
+      id: 'kw-stat-chart-area',
+      x1: '0',
+      y1: '0',
+      x2: '0',
+      y2: '1',
+    });
+    const stop1 = make('stop', { offset: '0%', 'stop-color': '#6ec4ff', 'stop-opacity': '0.28' });
+    const stop2 = make('stop', { offset: '100%', 'stop-color': '#6ec4ff', 'stop-opacity': '0' });
+    gradient.append(stop1, stop2);
+    defs.appendChild(gradient);
+    svg.appendChild(defs);
+
+    for (let i = 0; i <= 4; i += 1) {
+      const y = plotBottom - (plotH * i) / 4;
+      const line = make('line', {
+        x1: plotLeft,
+        x2: plotRight,
+        y1: y.toFixed(2),
+        y2: y.toFixed(2),
+        'stroke-dasharray': i === 0 ? 'none' : '2 4',
+        'stroke-width': '1',
+      });
+      line.style.stroke = gridColor;
+      svg.appendChild(line);
+      const label = make('text', {
+        x: plotLeft - 7,
+        y: (y + 3.2).toFixed(2),
+        'text-anchor': 'end',
+      });
+      label.style.fill = faintColor;
+      label.style.fontSize = '10px';
+      label.style.fontFamily = 'inherit';
+      label.textContent = statsFormatCompact((niceMax * i) / 4);
+      svg.appendChild(label);
+    }
+
+    const rank = new Map((view.modelRows || []).map((item) => [item.model, item.index]));
+    for (let i = 0; i < buckets.length; i += 1) {
+      const bucket = buckets[i];
+      const xCenter = plotLeft + step * (i + 0.5);
+      const barW = Math.min(26, Math.max(2, step * 0.58));
+      const x = xCenter - barW / 2;
+      let yCursor = plotBottom;
+      const entries = Object.entries(bucket.models)
+        .filter(([, tokens]) => tokens > 0)
+        .sort((a, b) => (rank.get(a[0]) ?? 999) - (rank.get(b[0]) ?? 999));
+      for (const [model, tokens] of entries) {
+        const h = (tokens / niceMax) * plotH;
+        if (h <= 0) continue;
+        const y = yCursor - h;
+        const rect = make('rect', {
+          x: x.toFixed(2),
+          y: y.toFixed(2),
+          width: barW.toFixed(2),
+          height: Math.max(h, 0.6).toFixed(2),
+          rx: '1.2',
+          ry: '1.2',
+        });
+        rect.style.fill = view.modelColors.get(model) || '#62cfff';
+        rect.style.opacity = '0.94';
+        svg.appendChild(rect);
+        yCursor = y;
+      }
+    }
+
+    const points = buckets.map((bucket, i) => ({
+      x: plotLeft + step * (i + 0.5),
+      y: plotBottom - (bucket.total / niceMax) * plotH,
+      total: bucket.total,
+      index: i,
+    }));
+    if (maxTotal > 0) {
+      const linePath = statsSmoothPath(points);
+      const area = make('path', {
+        d: `${linePath} L${points[points.length - 1].x.toFixed(2)} ${plotBottom.toFixed(2)} L${points[0].x.toFixed(2)} ${plotBottom.toFixed(2)} Z`,
+      });
+      area.style.fill = 'url(#kw-stat-chart-area)';
+      svg.appendChild(area);
+      const line = make('path', { d: linePath });
+      line.style.fill = 'none';
+      line.style.stroke = '#7cc9ff';
+      line.style.strokeWidth = '1.5';
+      line.style.strokeLinecap = 'round';
+      line.style.strokeLinejoin = 'round';
+      svg.appendChild(line);
+      let peak = points[0];
+      for (const point of points) if (point.total > peak.total) peak = point;
+      const dot = make('circle', {
+        cx: peak.x.toFixed(2),
+        cy: peak.y.toFixed(2),
+        r: '3.2',
+        stroke: '#74c3ff',
+        'stroke-width': '1.8',
+      });
+      dot.style.fill = 'var(--color-surface-raised, #ffffff)';
+      svg.appendChild(dot);
+    }
+
+    const labelCount = Math.min(buckets.length, Math.max(2, Math.floor(plotW / 70)));
+    const labelIndexes = new Set();
+    if (buckets.length <= labelCount) {
+      for (let i = 0; i < buckets.length; i += 1) labelIndexes.add(i);
+    } else if (labelCount > 1) {
+      for (let i = 0; i < labelCount; i += 1) {
+        labelIndexes.add(Math.round((i * (buckets.length - 1)) / (labelCount - 1)));
+      }
+    }
+    for (const index of [...labelIndexes].sort((a, b) => a - b)) {
+      const x = Math.max(plotLeft + 18, Math.min(plotRight - 18, plotLeft + step * (index + 0.5)));
+      const label = make('text', {
+        x: x.toFixed(2),
+        y: (height - 5).toFixed(2),
+        'text-anchor': 'middle',
+      });
+      label.style.fill = textColor;
+      label.style.fontSize = '10px';
+      label.style.fontFamily = 'inherit';
+      label.textContent = buckets[index].label;
+      svg.appendChild(label);
+    }
+
+    const hover = make('rect', {
+      x: plotLeft,
+      y: plotTop,
+      width: plotW,
+      height: plotH,
+      fill: 'transparent',
+    });
+    hover.style.pointerEvents = 'all';
+    hover.addEventListener('pointermove', statsShowChartTip);
+    hover.addEventListener('pointerleave', statsHideChartTip);
+    svg.appendChild(hover);
+
+    statsUi.chartData = { buckets, width, height, plotLeft, plotBottom, plotH, step, niceMax, left: plotLeft };
+    if (tip) tip.classList.remove('is-on');
+  }
+
+  function scheduleStatsChartDraw() {
+    if (statsChartFrame || destroyed) return;
+    statsChartFrame = window.requestAnimationFrame(() => {
+      statsChartFrame = 0;
+      if (!destroyed && statsUi && statsUi.tab === 'models') drawStatsChart();
+    });
+  }
+
+  function buildStatsModelsContent() {
+    const root = statsEl('div', 'kw-stat-models-main');
+    root.dataset.kwFlip = 'models-main';
+    if (!statsUi.data) {
+      if (statsUi.dataError && !statsUi.dataLoading) {
+        root.appendChild(
+          statsStateBlock(
+            'error',
+            '统计加载失败',
+            statsUi.dataError,
+            '重试',
+            () => loadStatsData(true)
+          )
+        );
+      } else {
+        root.appendChild(statsStateBlock('loading', '正在读取本机会话统计…'));
+      }
+      return root;
+    }
+    const view = computeStatsView(statsUi);
+    statsUi.view = view;
+
+    const wrap = statsEl('div', 'kw-stat-chart-wrap');
+    const svg = document.createElementNS(STATS_SVG_NS, 'svg');
+    svg.setAttribute('class', 'kw-stat-chart');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', '模型 Token 用量趋势');
+    const tip = statsEl('div', 'kw-stat-tooltip');
+    wrap.append(svg, tip);
+    root.appendChild(wrap);
+    statsUi.chartWrap = wrap;
+    statsUi.chartSvg = svg;
+    statsUi.chartTip = tip;
+
+    const list = statsEl('div', 'kw-stat-models');
+    const rows = view.modelRows;
+    if (rows.length === 0) {
+      list.appendChild(statsEl('div', 'kw-stat-empty', '暂无模型用量'));
+    } else {
+      const limit = statsUi.showAllModels ? rows.length : Math.min(6, rows.length);
+      for (let i = 0; i < limit; i += 1) {
+        const entry = rows[i];
+        const row = statsEl('div', 'kw-stat-model-row');
+        const swatch = statsEl('span', 'kw-stat-model-swatch');
+        swatch.style.background = entry.color;
+        const name = statsEl('span', 'kw-stat-model-name', statsModelName(entry.model));
+        name.title = entry.model;
+        const costText = entry.price
+          ? ` · ≈ ${statsFormatUsd(entry.cost)}`
+          : view.hasPricing
+            ? ' · 未收录'
+            : '';
+        const metaText = `${statsFormatCompact(entry.input)} 入 · ${statsFormatCompact(entry.output)} 出 · ${Math.round(entry.cacheHit * 100)}% 缓存${costText}`;
+        const meta = statsEl('span', 'kw-stat-model-meta', metaText);
+        meta.title = entry.price ? `${metaText}（${statsPriceSummary(entry.price)}）` : metaText;
+        const pct = statsEl('span', 'kw-stat-model-pct', statsFormatPercent(entry.pct * 100, 1));
+        row.append(swatch, name, meta, pct);
+        list.appendChild(row);
+      }
+      if (rows.length > 6) {
+        const more = statsEl(
+          'button',
+          'kw-stat-more',
+          statsUi.showAllModels ? '收起' : `再显示 ${rows.length - 6} 个`
+        );
+        more.type = 'button';
+        more.addEventListener('click', () => {
+          if (!statsUi) return;
+          statsUi.showAllModels = !statsUi.showAllModels;
+          renderStatsBody();
+        });
+        list.appendChild(more);
+      }
+    }
+    root.appendChild(list);
+    root.appendChild(statsEl('div', 'kw-stat-foot', statsFootText(view)));
+    scheduleStatsChartDraw();
+    return root;
+  }
+
+  function buildStatsModelsTab() {
+    const frag = document.createDocumentFragment();
+    frag.appendChild(buildStatsFilters(true));
+    frag.appendChild(buildStatsModelsContent());
+    return frag;
+  }
+
+  function statsReadCredential() {
+    for (const storage of [window.localStorage, window.sessionStorage]) {
+      try {
+        const raw = storage.getItem(STATS_CREDENTIAL_KEY);
+        if (!raw) continue;
+        let value = raw;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.credential !== 'string' || !parsed.credential) continue;
+            if (Number(parsed.expiresAt) > 0 && Number(parsed.expiresAt) <= Date.now()) continue;
+            value = parsed.credential;
+          }
+        } catch {
+          // Legacy values store the raw token.
+        }
+        if (typeof value === 'string' && value.trim()) return value.trim();
+      } catch {
+        // Storage may be unavailable; still try the same-origin endpoint.
+      }
+    }
+    return '';
+  }
+
+  function statsApiHeaders() {
+    const headers = { Accept: 'application/json' };
+    const token = statsReadCredential();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+      let clientId = '';
+      try {
+        clientId = localStorage.getItem(STATS_CLIENT_ID_KEY) || '';
+      } catch {
+        clientId = '';
+      }
+      headers['X-Request-Id'] = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      headers['X-Kimi-Client-Id'] = clientId || 'kimi-wallpaper';
+      headers['X-Kimi-Client-Name'] = 'kimi-code-desktop';
+      const version =
+        window.kimiDesktop && typeof window.kimiDesktop.appVersion === 'string'
+          ? window.kimiDesktop.appVersion
+          : '';
+      if (version) headers['X-Kimi-Client-Version'] = version;
+      headers['X-Kimi-Client-Ui-Mode'] = 'desktop';
+    } catch {
+      // Optional client headers only.
+    }
+    return headers;
+  }
+
+  function statsQuotaError(message, reason = 'error', status = 0) {
+    const error = new Error(message || 'Kimi 会员配额暂不可用');
+    error.quotaReason = reason;
+    if (status) error.status = status;
+    return error;
+  }
+
+  function statsQuotaErrorDetail(error) {
+    const reason = error && typeof error.quotaReason === 'string' ? error.quotaReason : '';
+    const status = error && Number(error.status) ? Number(error.status) : 0;
+    const message = error && error.message ? String(error.message).trim() : '';
+    if (reason === 'network') return '无法连接 Kimi Code 本地服务，请确认应用正在运行后重试';
+    if (reason === 'timeout') return '读取配额超时，请稍后重试';
+    if (reason === 'unsupported') return '';
+    if (
+      message &&
+      message !== 'Kimi 会员配额暂不可用' &&
+      message.length <= 90 &&
+      !/JSON|parse|undefined|null|无法解析|Failed to fetch/i.test(message)
+    ) {
+      return message;
+    }
+    if (status) return `本地服务返回错误（HTTP ${status}）`;
+    return '请稍后重试';
+  }
+
+  function statsApiRequestCandidates(pathname) {
+    if (pathname.startsWith('/api/')) return [pathname];
+    // Kimi Code mounts its local API under /api/v1; older builds answered at root.
+    return [`/api/v1${pathname}`, pathname];
+  }
+
+  async function statsApiRequest(pathname) {
+    const candidates = statsApiRequestCandidates(pathname);
+    let lastError = null;
+    for (let index = 0; index < candidates.length; index += 1) {
+      const candidate = candidates[index];
+      const hasFallback = index < candidates.length - 1;
+      let response;
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? window.setTimeout(() => controller.abort(), 9000) : 0;
+      try {
+        response = await fetch(candidate, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: statsApiHeaders(),
+          signal: controller ? controller.signal : undefined,
+        });
+      } catch (err) {
+        if (controller && controller.signal.aborted) {
+          throw statsQuotaError('读取 Kimi 配额超时', 'timeout');
+        }
+        throw statsQuotaError('无法连接 Kimi Code 本地服务', 'network');
+      } finally {
+        if (timer) window.clearTimeout(timer);
+      }
+      const text = await response.text();
+      let body = null;
+      let parsed = false;
+      try {
+        if (text) {
+          body = JSON.parse(text);
+          parsed = true;
+        }
+      } catch {
+        body = null;
+      }
+      if (!parsed || !body || typeof body !== 'object') {
+        lastError = statsQuotaError('', 'unsupported');
+        if (hasFallback) continue;
+        break;
+      }
+      const envelope =
+        Object.prototype.hasOwnProperty.call(body, 'data') &&
+        (typeof body.code === 'number' || Object.prototype.hasOwnProperty.call(body, 'request_id'));
+      if (!response.ok) {
+        const message =
+          body.message || body.msg ? body.message || body.msg : `HTTP ${response.status}`;
+        const error = statsQuotaError(message, 'error', response.status);
+        if (typeof body.code === 'number') error.apiCode = body.code;
+        if ((response.status === 404 || response.status === 405) && hasFallback) {
+          lastError = error;
+          continue;
+        }
+        throw error;
+      }
+      if (typeof body.code === 'number' && body.code !== 0) {
+        const error = statsQuotaError(
+          body.msg || body.message || `接口错误 ${body.code}`,
+          'error',
+          response.status
+        );
+        error.apiCode = body.code;
+        throw error;
+      }
+      return envelope ? body.data : body;
+    }
+    throw lastError || statsQuotaError('', 'unsupported');
+  }
+
+  async function fetchKimiQuota() {
+    const root = await statsApiRequest('/oauth/usage');
+    if (root === null || root === undefined || root === '') {
+      throw statsQuotaError('', 'empty');
+    }
+    if (typeof root !== 'object') {
+      throw statsQuotaError('', 'unsupported');
+    }
+    if (root.kind === 'error') {
+      const status = Number(root.status) || 0;
+      const message = typeof root.message === 'string' ? root.message.trim() : '';
+      const apiCode = root.errorCode || root.error_code || '';
+      const signal = `${message} ${apiCode}`.toLowerCase();
+      let reason = 'error';
+      if (
+        status === 401 ||
+        /unauthor|not logged|login required|no token|run \/login|token.*(?:expired|invalid)|未登录|登录已过期/.test(
+          signal
+        )
+      ) {
+        reason = 'auth';
+      } else if (status === 402 || status === 403) {
+        reason = 'no_membership';
+      } else if (/membership|subscription|plan|quota|entitle|benefit|kimi for coding|会员|订阅|套餐|权益/.test(signal)) {
+        reason = 'no_membership';
+      } else if (status === 404 || status === 405 || status === 501) {
+        // The local endpoint exists (it answered), so this is an upstream empty/unsupported quota.
+        reason = 'empty';
+      } else if (/not found|unsupported|not available|未提供|不支持/.test(signal)) {
+        reason = 'empty';
+      }
+      throw statsQuotaError(message, reason, status);
+    }
+    const quota =
+      root.kind === 'ok'
+        ? root.quota && typeof root.quota === 'object'
+          ? root.quota
+          : null
+        : root.quota && typeof root.quota === 'object'
+          ? root.quota
+          : root;
+    const usages = quota && quota.usages && typeof quota.usages === 'object' ? quota.usages : null;
+    if (!usages) throw statsQuotaError('', 'empty');
+    const defs = [
+      ['limit5h', '5 小时窗口', 'time'],
+      ['limit7d', '周配额', 'time'],
+      ['monthTotal', '本月总量', 'month'],
+      ['monthCode', '本月代码额度', 'month'],
+    ];
+    const windows = [];
+    for (const [key, label, group] of defs) {
+      const entry = usages[key];
+      if (!entry || typeof entry !== 'object') continue;
+      const ratio = Number(entry.usedRatio);
+      if (!Number.isFinite(ratio)) continue;
+      const used = Math.max(0, Math.min(1, ratio));
+      const remaining = Math.max(0, Math.min(1, 1 - used));
+      windows.push({
+        key,
+        label,
+        group,
+        usedRatio: used,
+        remainingRatio: remaining,
+        remainingPercent: Math.round(remaining * 100),
+        resetAt: typeof entry.resetAt === 'string' && entry.resetAt ? entry.resetAt : null,
+      });
+    }
+    if (windows.length === 0) throw statsQuotaError('', 'empty');
+    const extra = quota.extraUsage && typeof quota.extraUsage === 'object' ? quota.extraUsage : null;
+    let extraUsage = null;
+    if (extra) {
+      const balance = Number(extra.balanceCents);
+      const limit = Number(extra.monthlyChargeLimitCents);
+      const used = Number(extra.monthlyUsedCents);
+      extraUsage = {
+        balanceCents: Number.isFinite(balance) ? balance : null,
+        currency: typeof extra.currency === 'string' && extra.currency ? extra.currency : 'CNY',
+        monthlyChargeLimitEnabled: extra.monthlyChargeLimitEnabled === true,
+        monthlyChargeLimitCents: Number.isFinite(limit) ? limit : 0,
+        monthlyUsedCents: Number.isFinite(used) ? used : 0,
+      };
+    }
+    return { windows, extraUsage };
+  }
+
+  async function fetchKimiAccount() {
+    try {
+      const root = await statsApiRequest('/oauth/userinfo');
+      if (!root || typeof root !== 'object') return null;
+      const container =
+        root.kind === 'ok' && root.data && typeof root.data === 'object'
+          ? root.data
+          : root.kind === 'ok' && root.userInfo && typeof root.userInfo === 'object'
+            ? root.userInfo
+            : root;
+      const user =
+        container.user && typeof container.user === 'object'
+          ? container.user
+          : container.userInfo && typeof container.userInfo === 'object'
+            ? container.userInfo
+            : container.account && typeof container.account === 'object'
+              ? container.account
+              : container;
+      if (!user || typeof user !== 'object') return null;
+      const nickname =
+        user.nickname || user.name || user.display_name || user.displayName || user.username || '';
+      const level =
+        user.level ||
+        user.membership ||
+        user.membership_level ||
+        user.user_level_name ||
+        user.plan ||
+        '';
+      return {
+        nickname: typeof nickname === 'string' ? nickname : '',
+        level: typeof level === 'string' ? level : '',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function loadQuota(force = false) {
+    if (!statsUi) return;
+    if (statsUi.quotaStatus === 'loading') return;
+    if (
+      !force &&
+      statsUi.quotaStatus === 'ok' &&
+      statsUi.quota &&
+      Date.now() - statsUi.quotaAt < 60_000
+    ) {
+      return;
+    }
+    statsUi.quotaStatus = 'loading';
+    statsUi.quotaReason = '';
+    statsUi.quotaError = '';
+    if (statsQuotaShown()) requestStatsBodyRender();
+    try {
+      const quota = await fetchKimiQuota();
+      if (!statsUi) return;
+      statsUi.quota = quota;
+      statsUi.quotaStatus = 'ok';
+      statsUi.quotaReason = '';
+      statsUi.quotaAt = Date.now();
+      statsUi.quotaError = '';
+      if (
+        (!statsUi.account || Date.now() - statsUi.accountAt > 300_000) &&
+        !statsUi.accountLoading
+      ) {
+        statsUi.accountLoading = true;
+        fetchKimiAccount()
+          .then((account) => {
+            if (!statsUi) return;
+            statsUi.accountLoading = false;
+            if (account) {
+              statsUi.account = account;
+              statsUi.accountAt = Date.now();
+              if (statsQuotaShown() && statsUi.quotaStatus === 'ok') requestStatsBodyRender();
+            }
+          })
+          .catch(() => {
+            if (statsUi) statsUi.accountLoading = false;
+          });
+      }
+    } catch (err) {
+      if (!statsUi) return;
+      const status = err && Number(err.status) ? Number(err.status) : 0;
+      const reason = err && typeof err.quotaReason === 'string' ? err.quotaReason : '';
+      const message = err && err.message ? String(err.message).trim() : '';
+      statsUi.quota = null;
+      statsUi.quotaAt = Date.now();
+      let nextStatus = 'error';
+      let nextReason = 'error';
+      if (
+        status === 401 ||
+        reason === 'auth' ||
+        /unauthor|no token|login required|run \/login|未登录|登录已过期/i.test(message)
+      ) {
+        nextStatus = 'auth';
+        nextReason = 'auth';
+      } else if (reason === 'no_membership' || status === 402 || status === 403) {
+        nextStatus = 'empty';
+        nextReason = 'no_membership';
+      } else if (reason === 'empty') {
+        nextStatus = 'empty';
+        nextReason = 'empty';
+      } else if (reason === 'unsupported' || status === 404 || status === 405) {
+        nextStatus = 'empty';
+        nextReason = 'unsupported';
+      } else if (/membership|subscription|forbidden|permission denied|会员|订阅/i.test(message)) {
+        nextStatus = 'empty';
+        nextReason = 'no_membership';
+      }
+      statsUi.quotaStatus = nextStatus;
+      statsUi.quotaReason = nextReason;
+      statsUi.quotaError = nextStatus === 'error' ? statsQuotaErrorDetail(err) : '';
+    }
+    if (statsUi && statsQuotaShown()) requestStatsBodyRender();
+  }
+
+  function statsQuotaShown() {
+    return Boolean(
+      statsUi && (statsUi.tab === 'quota' || (statsUi.tab === 'overview' && statsUi.expanded))
+    );
+  }
+
+  function statsQueueQuotaLoad() {
+    if (!statsUi) return;
+    if (
+      statsUi.quotaStatus !== 'idle' &&
+      !(statsUi.quotaStatus === 'ok' && Date.now() - statsUi.quotaAt > 60_000)
+    ) {
+      return;
+    }
+    queueMicrotask(() => {
+      if (!statsUi || !statsQuotaShown()) return;
+      if (
+        statsUi.quotaStatus === 'idle' ||
+        (statsUi.quotaStatus === 'ok' && Date.now() - statsUi.quotaAt > 60_000)
+      ) {
+        loadQuota(false);
+      }
+    });
+  }
+
+  function statsQuotaTone(windows) {
+    let min = Infinity;
+    for (const window of windows) {
+      if (Number.isFinite(window.remainingPercent)) {
+        min = Math.min(min, window.remainingPercent);
+      }
+    }
+    if (!Number.isFinite(min)) return 'ok';
+    if (min > 20) return 'ok';
+    if (min > 0) return 'warn';
+    return 'danger';
+  }
+
+  function statsQuotaStatusLabel(windows) {
+    const tone = statsQuotaTone(windows);
+    return tone === 'ok' ? '充裕' : tone === 'warn' ? '偏紧' : '耗尽';
+  }
+
+  function statsQuotaFill(window) {
+    const bar = statsEl('div', 'kw-stat-quota-bar');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', '100');
+    bar.setAttribute('aria-valuenow', String(window.remainingPercent));
+    bar.setAttribute('aria-label', `${window.label}剩余 ${window.remainingPercent}%`);
+    const fill = statsEl('span', 'kw-stat-quota-fill');
+    fill.style.width = `${Math.max(0, Math.min(100, window.remainingPercent))}%`;
+    if (window.remainingPercent <= 0) fill.classList.add('is-empty');
+    else if (window.remainingPercent <= 15) fill.classList.add('is-low');
+    bar.appendChild(fill);
+    return bar;
+  }
+
+  function appendStatsQuotaValue(container, window) {
+    const pct = statsEl('b', 'kw-stat-quota-pct', `${window.remainingPercent}%`);
+    const cd = statsEl('span', 'kw-stat-quota-cd', '');
+    const countdown = statsResetCountdown(window.resetAt);
+    if (countdown) cd.textContent = ` · ${countdown}`;
+    container.append(pct, cd);
+    if (window.resetAt) {
+      statsUi.countdowns.push({
+        pctEl: pct,
+        cdEl: cd,
+        pct: window.remainingPercent,
+        resetAt: window.resetAt,
+      });
+    }
+  }
+
+  function statsSideQuotaCard(name, windows) {
+    const card = statsEl('div', 'kw-stat-side-card');
+    const head = statsEl('div', 'kw-stat-side-card-head');
+    const tone = statsQuotaTone(windows);
+    const badge = statsEl('span', 'kw-stat-badge', statsQuotaStatusLabel(windows));
+    if (tone !== 'ok') badge.dataset.tone = tone;
+    head.append(statsEl('span', 'kw-stat-side-name', name), badge);
+    card.appendChild(head);
+    for (const window of windows) {
+      const row = statsEl('div', 'kw-stat-side-row');
+      const rowHead = statsEl('div', 'kw-stat-side-row-head');
+      const label = statsEl('span', '', window.label);
+      const value = statsEl('span', 'kw-stat-side-val');
+      appendStatsQuotaValue(value, window);
+      rowHead.append(label, value);
+      row.append(rowHead, statsQuotaFill(window));
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function statsQuotaStateCopy() {
+    if (statsUi.quotaStatus === 'auth' || statsUi.quotaReason === 'auth') {
+      return {
+        icon: 'user',
+        title: '尚未登录 Kimi 账号',
+        desc: '在 Kimi Code 中登录后即可查看 Kimi 会员配额；会话统计与模型用量仍可正常使用。',
+        action: '登录后重试',
+      };
+    }
+    if (statsUi.quotaStatus === 'error') {
+      return {
+        icon: 'info',
+        title: '配额服务暂不可用',
+        desc: '暂时无法读取 Kimi 会员配额，请稍后重试；会话统计与模型用量不受影响。',
+        action: '重试',
+        detail: statsUi.quotaError || '',
+      };
+    }
+    if (statsUi.quotaReason === 'unsupported') {
+      return {
+        icon: 'info',
+        title: '当前版本暂不支持会员配额',
+        desc: '这个 Kimi Code 版本没有提供会员配额接口；会话统计与模型用量仍可正常使用。',
+        action: '重新检查',
+      };
+    }
+    if (statsUi.quotaReason === 'no_membership') {
+      return {
+        icon: 'info',
+        title: '当前账号暂无 Kimi 会员配额',
+        desc: '未开通 Kimi 会员时不显示配额池；会话统计与模型用量仍可正常使用。',
+        action: '重新检查',
+      };
+    }
+    return {
+      icon: 'info',
+      title: '暂无 Kimi 会员配额',
+      desc: '当前账号没有可显示的会员配额；会话统计与模型用量仍可正常使用。',
+      action: '重新检查',
+    };
+  }
+
+  function statsQuotaSidebarStateCopy() {
+    if (statsUi.quotaStatus === 'auth' || statsUi.quotaReason === 'auth') {
+      return { title: '未登录 Kimi 账号', detail: '登录后自动显示会员配额', action: '重试' };
+    }
+    if (statsUi.quotaStatus === 'error') {
+      return { title: '配额暂不可用', detail: '稍后重试；会话统计不受影响', action: '重试' };
+    }
+    if (statsUi.quotaReason === 'unsupported') {
+      return { title: '当前版本不支持配额', detail: '仍可查看会话统计与模型用量', action: '重新检查' };
+    }
+    if (statsUi.quotaReason === 'no_membership') {
+      return { title: '暂无 Kimi 会员配额', detail: '未开通会员时不显示配额池', action: '重新检查' };
+    }
+    return { title: '暂无会员配额', detail: '当前账号没有可用配额', action: '重新检查' };
+  }
+
+  function statsQuotaPoolStatusText() {
+    if (statsUi.quotaStatus === 'idle' || statsUi.quotaStatus === 'loading') return '读取中';
+    if (statsUi.quotaStatus === 'auth') return '未登录';
+    if (statsUi.quotaStatus === 'error') return '暂不可用';
+    if (statsUi.quotaStatus === 'empty') return '暂无配额';
+    return '—';
+  }
+
+  function buildStatsQuotaFallback() {
+    const copy = statsQuotaStateCopy();
+    const box = statsEl('div', 'kw-stat-quota-state');
+    box.setAttribute('role', 'status');
+    const icon = statsEl('span', 'kw-stat-quota-state-icon');
+    icon.appendChild(statsIcon(copy.icon, 18));
+    box.append(
+      icon,
+      statsEl('div', 'kw-stat-quota-state-title', copy.title),
+      statsEl('div', 'kw-stat-quota-state-desc', copy.desc)
+    );
+    if (copy.detail) box.appendChild(statsEl('div', 'kw-stat-quota-state-detail', copy.detail));
+    const scopes = resolveScopes();
+    box.appendChild(settingsButton(scopes, copy.action, () => loadQuota(true), 'secondary'));
+    return box;
+  }
+
+  function buildStatsQuotaSidebar() {
+    const aside = statsEl('aside', 'kw-stat-side');
+    aside.dataset.kwFlip = 'overview-side';
+    aside.setAttribute('aria-label', '实时配额');
+    const head = statsEl('div', 'kw-stat-side-head');
+    const title = statsEl('span', 'kw-stat-side-title');
+    title.append(statsEl('span', 'kw-stat-side-dot'), statsEl('span', '', '实时配额'));
+    const syncing = statsUi.quotaStatus === 'loading';
+    const sync = statsEl('button', 'kw-stat-sync-btn', syncing ? '同步中' : '同步');
+    sync.type = 'button';
+    sync.disabled = syncing;
+    sync.title = '刷新 Kimi 会员配额';
+    sync.addEventListener('click', () => loadQuota(true));
+    head.append(title, sync);
+    aside.appendChild(head);
+
+    let allWindows = [];
+    if (statsUi.quotaStatus === 'idle' || statsUi.quotaStatus === 'loading') {
+      const state = statsEl('div', 'kw-stat-side-state');
+      state.append(statsEl('div', 'kw-stat-spinner'), statsEl('span', '', '正在读取配额…'));
+      aside.appendChild(state);
+    } else if (
+      statsUi.quotaStatus === 'auth' ||
+      statsUi.quotaStatus === 'empty' ||
+      statsUi.quotaStatus === 'error' ||
+      !statsUi.quota ||
+      !Array.isArray(statsUi.quota.windows) ||
+      statsUi.quota.windows.length === 0
+    ) {
+      const copy = statsQuotaSidebarStateCopy();
+      const state = statsEl('div', 'kw-stat-side-state');
+      state.appendChild(statsEl('span', 'kw-stat-side-unavailable-title', copy.title));
+      state.appendChild(statsEl('span', 'kw-stat-side-state-detail', copy.detail));
+      const retry = statsEl('button', 'kw-stat-side-link', copy.action);
+      retry.type = 'button';
+      retry.addEventListener('click', () => loadQuota(true));
+      state.appendChild(retry);
+      aside.appendChild(state);
+    } else {
+      allWindows = statsUi.quota.windows;
+      const timeWindows = allWindows.filter((item) => item.group === 'time');
+      const monthWindows = allWindows.filter((item) => item.group === 'month');
+      if (timeWindows.length > 0 && monthWindows.length > 0) {
+        aside.append(
+          statsSideQuotaCard('Kimi 会员', timeWindows),
+          statsSideQuotaCard('月度配额', monthWindows)
+        );
+      } else if (timeWindows.length > 0) {
+        aside.appendChild(statsSideQuotaCard('Kimi 会员', timeWindows));
+      } else {
+        aside.appendChild(statsSideQuotaCard('Kimi 会员', monthWindows));
+      }
+    }
+
+    const foot = statsEl('div', 'kw-stat-side-foot');
+    const pool = statsEl('span', 'kw-stat-side-pool');
+    const status =
+      statsUi.quotaStatus === 'ok' && allWindows.length
+        ? statsQuotaStatusLabel(allWindows)
+        : statsQuotaPoolStatusText();
+    pool.append(statsEl('span', 'kw-stat-side-dot'), document.createTextNode(`1 个池 · ${status}`));
+    const detail = statsEl('button', 'kw-stat-side-link', '详情 ›');
+    detail.type = 'button';
+    detail.addEventListener('click', () => {
+      if (!statsUi) return;
+      statsUi.projectMenuOpen = false;
+      statsUi.tab = 'quota';
+      renderStatsBody();
+    });
+    foot.append(pool, detail);
+    aside.appendChild(foot);
+    return aside;
+  }
+
+  function statsQuotaCard(name, badge, windows) {
+    const card = statsEl('div', 'kw-stat-quota-card');
+    const head = statsEl('div', 'kw-stat-quota-card-head');
+    head.append(statsEl('span', 'kw-stat-quota-name', name), statsEl('span', 'kw-stat-badge', badge));
+    card.appendChild(head);
+    for (const window of windows) {
+      const row = statsEl('div', 'kw-stat-quota-row');
+      const rowHead = statsEl('div', 'kw-stat-quota-row-head');
+      const label = statsEl('span', '', window.label);
+      const value = statsEl('span', 'kw-stat-quota-row-val');
+      appendStatsQuotaValue(value, window);
+      rowHead.append(label, value);
+      row.append(rowHead, statsQuotaFill(window));
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function buildStatsQuotaTab() {
+    const frag = document.createDocumentFragment();
+    const head = statsEl('div', 'kw-stat-quota-head');
+    const title = statsEl('span', 'kw-stat-quota-title', '模型配额池剩余 (Kimi 会员)');
+    const account = statsUi.account;
+    if (account && account.nickname) title.title = `Kimi 账号：${account.nickname}`;
+    const scopes = resolveScopes();
+    const refresh = settingsButton(
+      scopes,
+      statsUi.quotaStatus === 'loading' ? '刷新中…' : '立即刷新额度与配额',
+      () => loadQuota(true),
+      'secondary'
+    );
+    refresh.disabled = statsUi.quotaStatus === 'loading';
+    head.append(title, refresh);
+    frag.appendChild(head);
+
+    if (statsUi.quotaStatus === 'idle' || statsUi.quotaStatus === 'loading') {
+      frag.appendChild(statsStateBlock('loading', '正在读取 Kimi 会员配额…'));
+      return frag;
+    }
+    if (
+      statsUi.quotaStatus === 'auth' ||
+      statsUi.quotaStatus === 'empty' ||
+      statsUi.quotaStatus === 'error' ||
+      !statsUi.quota ||
+      !Array.isArray(statsUi.quota.windows) ||
+      statsUi.quota.windows.length === 0
+    ) {
+      frag.appendChild(buildStatsQuotaFallback());
+      return frag;
+    }
+
+    const rawLevel = account && account.level ? String(account.level).trim() : '';
+    const badgeText = rawLevel && rawLevel !== 'Kimi 会员' ? rawLevel : '会员';
+    const timeWindows = statsUi.quota.windows.filter((item) => item.group === 'time');
+    const monthWindows = statsUi.quota.windows.filter((item) => item.group === 'month');
+    const grid = statsEl('div', 'kw-stat-quota-grid');
+    if (timeWindows.length > 0 && monthWindows.length > 0) {
+      grid.append(
+        statsQuotaCard('Kimi 会员', badgeText, timeWindows),
+        statsQuotaCard('月度配额', '本月', monthWindows)
+      );
+    } else if (timeWindows.length > 0) {
+      grid.appendChild(statsQuotaCard('Kimi 会员', badgeText, timeWindows));
+    } else {
+      grid.appendChild(statsQuotaCard('Kimi 会员', badgeText, monthWindows));
+    }
+    frag.appendChild(grid);
+
+    const extra = statsUi.quota.extraUsage;
+    if (extra) {
+      const parts = [];
+      if (extra.balanceCents !== null) {
+        parts.push(`加量余额 ${statsFormatMoney(extra.balanceCents, extra.currency)}`);
+      }
+      if (extra.monthlyChargeLimitEnabled && extra.monthlyChargeLimitCents > 0) {
+        parts.push(
+          `本月用量 ${statsFormatMoney(extra.monthlyUsedCents, extra.currency)} / ${statsFormatMoney(
+            extra.monthlyChargeLimitCents,
+            extra.currency
+          )}`
+        );
+      }
+      if (parts.length > 0) {
+        frag.appendChild(statsEl('div', 'kw-stat-meta-line', parts.join(' · ')));
+      }
+    }
+    const updatedAt = new Date(statsUi.quotaAt || Date.now());
+    const hh = String(updatedAt.getHours()).padStart(2, '0');
+    const mm = String(updatedAt.getMinutes()).padStart(2, '0');
+    frag.appendChild(
+      statsEl(
+        'div',
+        'kw-stat-foot',
+        `仅显示 Kimi 自带会员配额，不含第三方模型 · 更新于 ${hh}:${mm}`
+      )
+    );
+    return frag;
+  }
+
+  function updateStatsCountdowns() {
+    if (!statsUi || statsUi.quotaStatus !== 'ok' || !statsUi.countdowns.length) return;
+    for (const item of statsUi.countdowns) {
+      const text = statsResetCountdown(item.resetAt);
+      if (item.cdEl) {
+        if (!item.cdEl.isConnected) continue;
+        item.cdEl.textContent = text ? ` · ${text}` : '';
+      } else if (item.el && item.el.isConnected) {
+        item.el.textContent = `${item.pct}%${text ? ` · ${text}` : ''}`;
+      }
+    }
+  }
+
+  function syncStatsTabs() {
+    if (!statsUi || !statsUi.els) return;
+    for (const item of statsUi.els.tabs.items) {
+      const on = item.dataset.value === statsUi.tab;
+      item.classList.toggle('is-on', on);
+      item.setAttribute('aria-selected', String(on));
+    }
+  }
+
+  function renderStatsBody() {
+    if (!statsUi || !statsUi.els) return;
+    cancelStatsRangeAnimation(true);
+    hideStatsHeatTip();
+    closeStatsDayPop();
+    statsUi.countdowns = [];
+    statsUi.selectEl = null;
+    statsUi.menuEl = null;
+    statsUi.triggerEl = null;
+    statsUi.chartWrap = null;
+    statsUi.chartSvg = null;
+    statsUi.chartTip = null;
+    statsUi.chartData = null;
+
+    const { actions, body } = statsUi.els;
+    actions.replaceChildren();
+    body.replaceChildren();
+    syncStatsTabs();
+
+    const expanded = Boolean(statsUi.expanded);
+    if (statsUi.tab === 'quota') {
+      actions.appendChild(statsExpandButton());
+      body.appendChild(buildStatsQuotaTab());
+      statsQueueQuotaLoad();
+      return;
+    }
+    if (expanded) {
+      actions.append(buildStatsFilters(false), statsExpandButton());
+    }
+    if (statsUi.tab === 'models') {
+      body.appendChild(expanded ? buildStatsModelsContent() : buildStatsModelsTab());
+      return;
+    }
+    body.appendChild(expanded ? buildStatsOverviewExpanded() : buildStatsOverviewTab());
+  }
+
+  function ensureStatsCard() {
+    if (!statsUi) statsUi = createStatsUi();
+    if (statsUi.els && statsUi.els.card) return statsUi.els.card;
+    const card = statsEl('section', 'kw-stat-card');
+    card.id = STATS_PANEL_ID;
+    card.setAttribute('aria-label', '会话统计');
+    const head = statsEl('div', 'kw-stat-head');
+    const actions = statsEl('div', 'kw-stat-head-actions');
+    const tabs = statsSegmented(
+      'kw-stat-tabs',
+      [
+        { value: 'overview', label: '概览' },
+        { value: 'models', label: '模型' },
+        { value: 'quota', label: '模型配额' },
+      ],
+      statsUi.tab,
+      (value) => {
+        if (!statsUi || statsUi.tab === value) return;
+        statsUi.projectMenuOpen = false;
+        statsUi.tab = value;
+        renderStatsBody();
+      }
+    );
+    head.append(tabs.seg, actions);
+    const body = statsEl('div', 'kw-stat-body');
+    card.append(head, body);
+    statsUi.els = { card, head, actions, body, tabs };
+    renderStatsBody();
+    if (typeof ResizeObserver === 'function') {
+      if (statsResizeObserver) statsResizeObserver.disconnect();
+      statsResizeObserver = new ResizeObserver(() => {
+        syncStatsComposerWidth();
+        if (!destroyed && statsUi && statsUi.tab === 'models') scheduleStatsChartDraw();
+      });
+      statsResizeObserver.observe(card);
+    }
+    return card;
+  }
+
+  function unmountStatsPanel() {
+    cancelStatsRangeAnimation(true);
+    hideStatsHeatTip();
+    closeStatsDayPop();
+    cancelStatsToggleAnimation();
+    if (statsUi) {
+      closeStatsMenu();
+      statsUi.projectMenuOpen = false;
+    }
+    if (statsShell) statsShell.remove();
+    for (const wrap of document.querySelectorAll('.content-wrap.kw-stats-on')) {
+      wrap.classList.remove('kw-stats-on');
+    }
+  }
+
+  function syncStatsMount() {
+    if (destroyed) return;
+    if (!statsEnabled()) {
+      unmountStatsPanel();
+      return;
+    }
+    const composer = document.querySelector('.empty-composer');
+    const wrap = composer ? composer.closest('.content-wrap') || composer.parentElement : null;
+    if (!composer || !wrap) {
+      unmountStatsPanel();
+      return;
+    }
+    const card = ensureStatsCard();
+    if (!statsShell) {
+      statsShell = statsEl('div', 'kw-stats-shell');
+      statsShell.appendChild(card);
+    } else if (statsShell.firstElementChild !== card || statsShell.childElementCount !== 1) {
+      statsShell.replaceChildren(card);
+    }
+    let reattached = false;
+    const before =
+      wrap.querySelector(':scope > .empty-hint') ||
+      wrap.querySelector(':scope > .ws-pill-row') ||
+      composer;
+    const needsInsert =
+      !statsShell.isConnected ||
+      statsShell.parentElement !== wrap ||
+      (before && before.parentElement === wrap && statsShell.nextElementSibling !== before);
+    if (needsInsert) {
+      wrap.insertBefore(statsShell, before && before.parentElement === wrap ? before : null);
+      reattached = true;
+    }
+    wrap.classList.add('kw-stats-on');
+    for (const other of document.querySelectorAll('.content-wrap.kw-stats-on')) {
+      if (other !== wrap) other.classList.remove('kw-stats-on');
+    }
+    if (statsResizeObserver) {
+      const composerTarget = composer.querySelector('.composer-card') || composer;
+      if (statsUi.composerObserved !== composerTarget) {
+        if (statsUi.composerObserved) {
+          try {
+            statsResizeObserver.unobserve(statsUi.composerObserved);
+          } catch {
+            // The old composer may already be detached.
+          }
+        }
+        try {
+          statsResizeObserver.observe(composerTarget);
+        } catch {
+          // ResizeObserver is optional; width will still match on mount/resize.
+        }
+        statsUi.composerObserved = composerTarget;
+      }
+    }
+    applyStatsWidth();
+    if (!statsUi.data && !statsUi.dataLoading) loadStatsData(false);
+    else if (statsUi.data && Date.now() - statsUi.dataAt > 24_000) loadStatsData(true);
+    if (reattached && statsUi.tab === 'models') scheduleStatsChartDraw();
+    if (reattached && statsUi.tab === 'overview' && statsUi.expanded) statsQueueQuotaLoad();
+  }
+
+  function scheduleStatsMount() {
+    if (destroyed || statsMountFrame) return;
+    statsMountFrame = window.requestAnimationFrame(() => {
+      statsMountFrame = 0;
+      syncStatsMount();
+    });
+  }
+
+  async function loadStatsData(force = false) {
+    if (!statsUi) return null;
+    if (statsUi.dataLoading) return statsLoadPromise;
+    if (!force && statsUi.data && Date.now() - statsUi.dataAt < 8000) return statsUi.data;
+    statsUi.dataLoading = true;
+    if (!statsUi.data) statsUi.dataError = '';
+    if (!statsUi.data && statsUi.els && statsUi.tab !== 'quota') requestStatsBodyRender();
+    const request = (async () => {
+      try {
+        const response = await fetch(`${STATS_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data || typeof data !== 'object' || !Array.isArray(data.projects) || !data.buckets) {
+          throw new Error('统计文件格式无效');
+        }
+        if (statsUi) {
+          statsUi.data = data;
+          statsUi.dataAt = Date.now();
+          statsUi.dataLoading = false;
+          statsUi.dataError = '';
+          if (
+            statsUi.project !== 'all' &&
+            !data.projects.some((project) => project.id === statsUi.project)
+          ) {
+            statsUi.project = 'all';
+          }
+          if (statsUi.els && statsUi.tab !== 'quota') requestStatsBodyRender();
+        }
+        return data;
+      } catch (err) {
+        if (statsUi) {
+          statsUi.dataLoading = false;
+          statsUi.dataError = err && err.message ? err.message : String(err);
+          if (statsUi.els && statsUi.tab !== 'quota') requestStatsBodyRender();
+        }
+        return null;
+      } finally {
+        if (statsLoadPromise === request) statsLoadPromise = null;
+      }
+    })();
+    statsLoadPromise = request;
+    return request;
+  }
+
+  function refreshStatsIfStale() {
+    if (!statsUi || !statsEnabled() || !statsShell || !statsShell.isConnected) return;
+    if (statsUi.data && Date.now() - statsUi.dataAt > 24_000) loadStatsData(true);
+  }
+
+  function onStatsDocumentPointerDown(event) {
+    if (!statsUi) return;
+    const target = event.target;
+    const closest = (selector) =>
+      target && typeof target.closest === 'function' ? target.closest(selector) : null;
+    if (statsUi.projectMenuOpen && !closest('.kw-stat-select')) {
+      closeStatsMenu();
+    }
+    if (statsDayPopEl && !closest('.kw-stat-day-pop') && !closest('.kw-stat-heat-cell, .kw-stat-bar-col')) {
+      closeStatsDayPop();
+    }
+  }
+
+  function onStatsDocumentKeyDown(event) {
+    if (event.key !== 'Escape') return;
+    if (statsUi && statsUi.projectMenuOpen) closeStatsMenu();
+    if (statsDayPopEl) closeStatsDayPop();
+  }
+
   async function init() {
     config = normalize(await loadConfig());
     settings = readSettings();
@@ -1765,6 +6635,7 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     surfaceObserver = new MutationObserver(() => {
       scheduleEnforce();
       scheduleListFades();
+      scheduleStatsMount();
     });
     surfaceObserver.observe(document.body, { childList: true, subtree: true });
     settingsObserver = new MutationObserver((records) => {
@@ -1774,29 +6645,45 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     window.addEventListener('resize', scheduleEnforce);
     window.addEventListener('resize', scheduleListFades);
     document.addEventListener('scroll', onListScroll, true);
+    document.addEventListener('transitionend', onBandTransitionEnd);
+    window.addEventListener('resize', onStatsViewportChange);
+    window.addEventListener('resize', scheduleStatsMount);
+    document.addEventListener('scroll', onStatsDocumentScroll, true);
     scheduleEnforce();
+    scheduleListFades();
     serviceSettings();
     refreshTimer = window.setInterval(() => {
       if (!document.hidden) {
         refreshConfig();
         serviceSettings();
+        scheduleStatsMount();
+        refreshStatsIfStale();
       }
     }, REFRESH_MS);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         refreshConfig();
         serviceSettings();
+        scheduleStatsMount();
+        refreshStatsIfStale();
       }
     });
+    document.addEventListener('pointerdown', onStatsDocumentPointerDown, true);
+    document.addEventListener('keydown', onStatsDocumentKeyDown, true);
+    statsQuotaClock = window.setInterval(updateStatsCountdowns, 30_000);
     window.__kimiWallpaper = {
       apply,
       refresh: refreshConfig,
+      refreshStats: () => loadStatsData(true),
       destroy,
       get state() {
         return state;
       },
       get config() {
         return config;
+      },
+      get statsData() {
+        return statsUi ? statsUi.data : null;
       },
     };
   }
@@ -1808,11 +6695,37 @@ html.kimi-wallpaper-on .composer-card:has(.add-menu) {
     window.removeEventListener('resize', scheduleEnforce);
     window.removeEventListener('resize', scheduleListFades);
     document.removeEventListener('scroll', onListScroll, true);
+    document.removeEventListener('transitionend', onBandTransitionEnd);
+    window.removeEventListener('resize', onStatsViewportChange);
+    window.removeEventListener('resize', scheduleStatsMount);
+    document.removeEventListener('scroll', onStatsDocumentScroll, true);
+    closeStatsDayPop();
+    if (statsHeatTipEl) {
+      statsHeatTipEl.remove();
+      statsHeatTipEl = null;
+    }
     clearTimeout(enforceTimer);
     enforceTimer = 0;
     if (listFadeFrame) window.cancelAnimationFrame(listFadeFrame);
     listFadeFrame = 0;
+    if (statsMountFrame) window.cancelAnimationFrame(statsMountFrame);
+    statsMountFrame = 0;
+    if (statsChartFrame) window.cancelAnimationFrame(statsChartFrame);
+    statsChartFrame = 0;
+    if (statsQuotaClock) window.clearInterval(statsQuotaClock);
+    statsQuotaClock = 0;
+    cancelStatsRangeAnimation(true);
+    cancelStatsToggleAnimation();
+    document.removeEventListener('pointerdown', onStatsDocumentPointerDown, true);
+    document.removeEventListener('keydown', onStatsDocumentKeyDown, true);
+    if (statsResizeObserver) statsResizeObserver.disconnect();
+    statsResizeObserver = null;
+    if (statsShell) statsShell.remove();
+    statsShell = null;
+    statsUi = null;
+    for (const wrap of document.querySelectorAll('.content-wrap.kw-stats-on')) wrap.classList.remove('kw-stats-on');
     for (const list of document.querySelectorAll(FADE_LIST_SELECTOR)) delete list.dataset.kwFade;
+    teardownBandPopovers();
     if (surfaceObserver) surfaceObserver.disconnect();
     surfaceObserver = null;
     if (settingsObserver) settingsObserver.disconnect();
