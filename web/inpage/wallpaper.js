@@ -57,7 +57,7 @@
     'border-left-color',
   ];
   const REFRESH_MS = 30_000;
-  const WALLPAPER_BUILD = '2026-12-16.1';
+  const WALLPAPER_BUILD = '2026-12-26.2';
   const STATS_PANEL_ID = 'kimi-wallpaper-stats';
   const STATS_URL = new URL('stats.json', ASSET_BASE).href;
   const STATS_CREDENTIAL_KEY = 'kimi-web.server-credential';
@@ -138,6 +138,85 @@
     none: { label: '无', css: 'none' },
   };
 
+  const HEATMAP_THEMES = {
+    'california-haze': {
+      label: '加州暮雾',
+      en: 'California Haze',
+      film: 'Portra 400',
+      stops: ['#181722', '#6A587B', '#E08266', '#FCE3C4'],
+    },
+    'tokyo-midnight': {
+      label: '东京雨夜',
+      en: 'Tokyo Midnight',
+      film: 'Kodak 500T',
+      stops: ['#0A1114', '#1F6E6A', '#E59654', '#F4E6D2'],
+    },
+    'hong-kong-1962': {
+      label: '香港 1962',
+      en: 'Hong Kong 1962',
+      film: 'Kodak 500T',
+      stops: ['#120A0A', '#265952', '#B23532', '#F7DFC2'],
+    },
+    'parisian-dawn': {
+      label: '巴黎晨雾',
+      en: 'Parisian Dawn',
+      film: 'Nouvelle Vague',
+      stops: ['#171C24', '#5E758E', '#D6A4A8', '#F8F2EC'],
+    },
+    'arrakis-gold': {
+      label: '沙丘鎏金',
+      en: 'Arrakis Gold',
+      film: '70mm',
+      stops: ['#1A130F', '#9E5B34', '#E2AF6F', '#FAF0DC'],
+    },
+    'seoul-afterglow': {
+      label: '首尔余晖',
+      en: 'Seoul Afterglow',
+      film: 'CineStill 800T',
+      stops: ['#0C1020', '#3A589C', '#D47B9E', '#F2EDF6'],
+    },
+    'nordic-winter': {
+      label: '北欧冬雾',
+      en: 'Nordic Winter',
+      film: 'Overcast',
+      stops: ['#0D171C', '#335B5E', '#9CB8C6', '#EFF4F6'],
+    },
+    'roman-afternoon': {
+      label: '罗马午后',
+      en: 'Roman Afternoon',
+      film: 'Portra 400',
+      stops: ['#1C1612', '#5E6B47', '#D97B54', '#FAF1E1'],
+    },
+    'ocean-solitude': {
+      label: '深海孤寂',
+      en: 'Ocean Solitude',
+      film: 'Atlantic Drift',
+      stops: ['#07111F', '#244A73', '#78B0BE', '#EAF3F5'],
+    },
+    'silver-gelatin': {
+      label: '银盐暗房',
+      en: 'Silver Gelatin',
+      film: 'Ilford HP5',
+      stops: ['#0D0E10', '#545558', '#BAB8B1', '#F4F3EE'],
+    },
+    'nebula-pulse': {
+      label: '星云霓虹',
+      en: 'Nebula Pulse',
+      film: 'Plasma',
+      stops: ['#1E1B3A', '#6D4AE2', '#E86CA8', '#FFF2B2'],
+    },
+    'classic-blue': {
+      label: '冰川原蓝',
+      en: 'Classic Blue',
+      film: 'Kimi',
+      stops: ['#10243C', '#2E6FE8', '#5EB4FF', '#9FE2FF'],
+    },
+  };
+  const HEATMAP_THEME_KEYS = Object.keys(HEATMAP_THEMES);
+  const HEATMAP_DEFAULT_THEME = 'california-haze';
+  const HEATMAP_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+  const HEATMAP_WEEKDAY_FULL = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
   const FITS = ['cover', 'contain', 'tile'];
   const POSITIONS = ['center', 'top', 'bottom', 'left', 'right'];
   const SOURCES = ['auto', 'custom', 'preset', 'none'];
@@ -154,6 +233,7 @@
     glass: 0.6,
     tips: true,
     stats: true,
+    heatmapTheme: HEATMAP_DEFAULT_THEME,
     customName: '',
   };
   const SETTING_KEYS = [
@@ -168,6 +248,7 @@
     'glass',
     'tips',
     'stats',
+    'heatmapTheme',
     'customName',
   ];
 
@@ -996,14 +1077,190 @@ html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.kw-stat-heat-box {
+  position: relative;
+  isolation: isolate;
+  contain: layout paint;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 1px;
+  padding: 10px 11px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--kw-stat-soft-line);
+  background: color-mix(in srgb, var(--color-surface-sunken, #121212) 48%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text, #ffffff) 5%, transparent);
+  overflow: hidden;
+}
+html:not(.kimi-wallpaper-on) .kw-stat-heat-box {
+  background: color-mix(in srgb, var(--color-surface-sunken, #f4f4f6) 72%, transparent);
+}
+.kw-stat-heat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kw-stat-heat-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kw-stat-heat-title {
+  color: var(--color-text, #ffffff);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.kw-stat-heat-sub {
+  color: var(--color-text-muted, #999999);
+  font-size: 10.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kw-stat-heat-peak {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+.kw-stat-heat-peak-label {
+  color: var(--color-text-faint, #888888);
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+.kw-stat-heat-peak-val {
+  color: var(--color-text, #ffffff);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.kw-stat-heat-peak-val.is-ticking {
+  color: var(--kw-heat-peak-color, var(--color-text, #ffffff));
+}
+.kw-stat-heat-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: start;
+}
+.kw-stat-heat-y {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  row-gap: 3px;
+  align-self: stretch;
+  padding-bottom: 15px;
+}
+.kw-stat-heat-ylab {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--color-text-faint, #7c7f8a);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 140ms ease, font-weight 140ms ease;
+}
+.kw-stat-heat-ylab.is-peak {
+  color: color-mix(in srgb, var(--color-text, #ffffff) 74%, var(--color-text-faint, #7c7f8a));
+  font-weight: 600;
+}
+.kw-stat-heat-ylab.is-active {
+  color: var(--color-text, #ffffff);
+  font-weight: 700;
+}
+.kw-stat-heat-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .kw-stat-heatmap {
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(7, minmax(0, 1fr));
   grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
   width: 100%;
-  margin-top: 1px;
+}
+.kw-stat-heat-x {
+  position: relative;
+  height: 11px;
+  width: 100%;
+}
+.kw-stat-heat-xlab {
+  position: absolute;
+  top: 0;
+  color: var(--color-text-faint, #7c7f8a);
+  font-size: 9px;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+.kw-stat-heat-xlab.is-peak {
+  color: color-mix(in srgb, var(--color-text, #ffffff) 74%, var(--color-text-faint, #7c7f8a));
+  font-weight: 600;
+}
+.kw-stat-heat-xlab.is-active {
+  color: var(--color-text, #ffffff);
+  font-weight: 700;
+}
+.kw-stat-heat-canvas {
+  position: absolute;
+  inset: -10px -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  z-index: 4;
+  pointer-events: none;
+}
+.kw-stat-heat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  min-height: 18px;
+}
+.kw-stat-heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-faint, #888888);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-heat-legend-bar {
+  display: block;
+  width: 86px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--kw-heat-legend-bg, linear-gradient(90deg, #181722, #6A587B, #E08266, #FCE3C4));
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-text, #ffffff) 14%, transparent);
+  transition: background 220ms ease;
+}
+.kw-stat-heat-theme-tag {
+  flex: none;
+  color: var(--color-text-faint, #888888);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 .kw-stat-bars {
   --kw-bar-cols: 30;
@@ -1089,8 +1346,8 @@ html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
   height: 0;
   min-height: 2px;
   border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(180deg, #8bd8ff 0%, #4b96f7 100%);
-  box-shadow: 0 0 10px rgba(93, 191, 255, 0.16);
+  background: var(--kw-heat-bar-bg, linear-gradient(180deg, #8bd8ff 0%, #4b96f7 100%));
+  box-shadow: 0 0 10px var(--kw-heat-bar-glow, rgba(93, 191, 255, 0.16));
   transition: filter 120ms ease, opacity 120ms ease;
 }
 .kw-stat-bar-fill.is-zero {
@@ -1173,6 +1430,7 @@ html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
 }
 .kw-stat-heat-cell {
   appearance: none;
+  position: relative;
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -1181,38 +1439,197 @@ html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
   padding: 0;
   border: 0;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--color-text, #ffffff) 7%, transparent);
+  background: color-mix(in srgb, var(--color-text, #ffffff) 6.5%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-text, #ffffff) 6%, transparent);
   min-width: 0;
   font: inherit;
   color: inherit;
   cursor: pointer;
+  transition: opacity 90ms ease;
 }
-.kw-stat-heat-cell:hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text, #ffffff) 30%, transparent);
+.kw-stat-heat-cell[data-active='1'] {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, #ffffff 14%, transparent);
+}
+.kw-stat-heat-cell[data-peak='1'] {
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.28),
+    0 0 8px var(--kw-cell-glow, rgba(255, 240, 190, 0.4));
+}
+.kw-stat-heat-box.is-hovering .kw-stat-heat-cell:not(.is-hovered) {
+  opacity: 0.32;
+}
+.kw-stat-heat-box.is-hovering .kw-stat-heat-cell.is-hovered {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.94),
+    0 0 10px var(--kw-cell-glow, rgba(255, 255, 255, 0.35));
 }
 .kw-stat-heat-cell.is-selected {
-  position: relative;
-  z-index: 2;
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent, #1a88ff) 88%, transparent);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92), 0 0 10px var(--kw-cell-glow, rgba(26, 136, 255, 0.45));
 }
 .kw-stat-heat-cell:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 55%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1a88ff) 65%, transparent);
 }
-.kw-stat-heat-cell[data-level='1'] {
-  background: color-mix(in srgb, #3b82f6 38%, transparent);
+/* Rich heatmap tooltip integrated with native .ui-tip-surface / .ui-tip__bubble */
+.ui-tip-surface.ui-tip__bubble.kw-stat-heat-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483001 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  -webkit-line-clamp: unset;
+  white-space: normal;
+  overflow: visible;
+  box-sizing: border-box;
+  width: 232px;
+  max-width: 248px;
+  padding: 10px 11px 9px;
+  border-radius: 12px;
+  text-align: left;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
-.kw-stat-heat-cell[data-level='2'] {
-  background: color-mix(in srgb, #4b96f7 55%, transparent);
+.ui-tip-surface.ui-tip__bubble.kw-stat-heat-card:not(.positioned) {
+  opacity: 0;
 }
-.kw-stat-heat-cell[data-level='3'] {
-  background: color-mix(in srgb, #5eb4ff 72%, transparent);
+.ui-tip-surface.ui-tip__bubble.kw-stat-heat-card.positioned {
+  opacity: 1;
 }
-.kw-stat-heat-cell[data-level='4'] {
-  background: color-mix(in srgb, #7acbff 88%, transparent);
+.kw-stat-hc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
-.kw-stat-heat-cell[data-level='5'] {
-  background: #8bd8ff;
+.kw-stat-hc-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kw-stat-hc-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 28%, transparent);
+}
+.kw-stat-hc-day {
+  color: currentColor;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.kw-stat-hc-date {
+  color: color-mix(in srgb, currentColor 64%, transparent);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kw-stat-hc-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kw-stat-hc-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.kw-stat-hc-val {
+  color: currentColor;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-hc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: color-mix(in srgb, currentColor 76%, transparent);
+}
+.kw-stat-hc-badge[data-tone='up'] {
+  background: color-mix(in srgb, #10b981 20%, transparent);
+  color: color-mix(in srgb, #10b981 78%, currentColor);
+}
+.kw-stat-hc-badge[data-tone='down'] {
+  background: color-mix(in srgb, #f59e0b 20%, transparent);
+  color: color-mix(in srgb, #f59e0b 78%, currentColor);
+}
+.kw-stat-hc-sub {
+  color: color-mix(in srgb, currentColor 66%, transparent);
+  font-size: 10.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-hc-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.kw-stat-hc-tile {
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kw-stat-hc-tile-label {
+  color: color-mix(in srgb, currentColor 62%, transparent);
+  font-size: 9.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kw-stat-hc-tile-val {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kw-stat-hc-tile-val b {
+  color: currentColor;
+  font-size: 12px;
+  font-weight: 650;
+}
+.kw-stat-hc-tile-val span {
+  color: color-mix(in srgb, currentColor 54%, transparent);
+  font-size: 9.5px;
+}
+.kw-stat-hc-foot {
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.kw-stat-hc-foot-label {
+  color: color-mix(in srgb, currentColor 64%, transparent);
+}
+.kw-stat-hc-foot-val {
+  color: currentColor;
+  font-weight: 650;
 }
 .kw-stat-book {
   margin-top: 1px;
@@ -1916,7 +2333,10 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
 @container kwstats (max-width: 420px) {
   .kw-stat-card { padding: 11px 11px 10px; }
   .kw-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kw-stat-heat-box { padding: 8px 9px 7px; gap: 6px; }
   .kw-stat-heatmap { gap: 2px; }
+  .kw-stat-heat-y { row-gap: 2px; }
+  .kw-stat-heat-legend-bar { width: 58px; }
   .kw-stat-bars { height: 104px; }
   .kw-stat-chart-wrap { height: 145px; }
   .kw-stat-quota-grid { grid-template-columns: 1fr; }
@@ -1956,7 +2376,9 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   .kw-stat-card { padding-top: 10px; padding-bottom: 9px; gap: 7px; }
   .kw-stat-chart-wrap { height: 138px; }
   .kw-stat-bars { height: 100px; }
+  .kw-stat-heat-box { padding: 8px 10px 7px; gap: 6px; }
   .kw-stat-heatmap { gap: 2px; }
+  .kw-stat-heat-y { row-gap: 2px; }
   .kw-stat-heat-cell { border-radius: 2px; }
 }
 
@@ -2032,6 +2454,73 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+}
+#kimi-wallpaper-settings .kws-heat-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  width: 100%;
+}
+#kimi-wallpaper-settings .kws-heat-preset {
+  position: relative;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-md, 8px);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 140ms ease;
+}
+#kimi-wallpaper-settings .kws-heat-preset:active {
+  transform: scale(0.97);
+}
+#kimi-wallpaper-settings .kws-heat-preset > span {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 2px 7px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62), transparent 95%);
+  text-align: left;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#kimi-wallpaper-settings .kws-heat-preset.is-on {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--color-accent, #1783ff);
+}
+#kimi-wallpaper-settings .kws-heat-preset:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-accent, #1783ff), 0 0 0 4px color-mix(in srgb, var(--color-accent, #1783ff) 28%, transparent);
+}
+#kimi-wallpaper-settings .kws-heat-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  color: var(--color-text-muted, #9a9da8);
+  font-size: 11px;
+}
+#kimi-wallpaper-settings .kws-heat-meta-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#kimi-wallpaper-settings .kws-heat-meta-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.28);
+}
+#kimi-wallpaper-settings .kws-heat-meta-hex {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--color-text-faint, #888);
 }
 #kimi-wallpaper-settings .kws-preset {
   position: relative;
@@ -2173,9 +2662,159 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   let statsToggleToken = 0;
   let statsRangeAnim = null;
   let statsHeatTipEl = null;
+  let statsHeatCardEl = null;
+  let statsHeatSweep = null;
+  let statsHeatRevealFrame = 0;
+  let statsWasUnmounted = true;
+  let statsLastComposer = null;
+  let statsHeatHoveredCell = null;
+  let statsHeatHoveredBox = null;
   let statsDayPopEl = null;
   let statsDayPopCell = null;
   let destroyed = false;
+  const heatThemeCache = new Map();
+
+  function heatHexToRgb(hex) {
+    const clean = String(hex || '').replace('#', '');
+    const n = parseInt(clean, 16);
+    if (!Number.isFinite(n)) return [128, 128, 128];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function heatSrgbToLin(c) {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }
+
+  function heatLinToSrgb(v) {
+    const clamped = Math.max(0, Math.min(1, v));
+    const s = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+    return Math.round(Math.max(0, Math.min(255, s * 255)));
+  }
+
+  function heatRgbToOklab(rgb) {
+    const r = heatSrgbToLin(rgb[0]);
+    const g = heatSrgbToLin(rgb[1]);
+    const b = heatSrgbToLin(rgb[2]);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  }
+
+  function heatOklabToRgb(lab) {
+    const l_ = lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2];
+    const m_ = lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2];
+    const s_ = lab[0] - 0.0894841775 * lab[1] - 1.291485548 * lab[2];
+    const l = l_ * l_ * l_;
+    const m = m_ * m_ * m_;
+    const s = s_ * s_ * s_;
+    return [
+      heatLinToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+      heatLinToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+      heatLinToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    ];
+  }
+
+  function heatThemeKey(id) {
+    return Object.prototype.hasOwnProperty.call(HEATMAP_THEMES, id) ? id : HEATMAP_DEFAULT_THEME;
+  }
+
+  function getHeatThemeData(id) {
+    const key = heatThemeKey(id);
+    if (heatThemeCache.has(key)) return heatThemeCache.get(key);
+    const meta = HEATMAP_THEMES[key];
+    const rgbs = meta.stops.map(heatHexToRgb);
+    const labs = rgbs.map(heatRgbToOklab);
+    const sample = (u) => {
+      const clamped = Math.max(0, Math.min(1, u));
+      const scaled = clamped * (labs.length - 1);
+      const idx = Math.min(labs.length - 2, Math.floor(scaled));
+      const frac = scaled - idx;
+      const a = labs[idx];
+      const b = labs[idx + 1];
+      return heatOklabToRgb([
+        a[0] + (b[0] - a[0]) * frac,
+        a[1] + (b[1] - a[1]) * frac,
+        a[2] + (b[2] - a[2]) * frac,
+      ]);
+    };
+    const linearCss = (angle = '90deg', start = 0) => {
+      const parts = [];
+      const steps = 6;
+      for (let i = 0; i <= steps; i += 1) {
+        const pct = Math.round((i / steps) * 100);
+        const rgb = sample(start + (1 - start) * (i / steps));
+        parts.push(`rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]}) ${pct}%`);
+      }
+      return `linear-gradient(${angle}, ${parts.join(', ')})`;
+    };
+    const midRgb = rgbs[2];
+    const peakRgb = rgbs[3];
+    const data = {
+      id: key,
+      label: meta.label,
+      en: meta.en,
+      film: meta.film,
+      stops: meta.stops,
+      rgbs,
+      labs,
+      sample,
+      gradient90: linearCss('90deg', 0.04),
+      gradient135: linearCss('135deg', 0.02),
+      barGradient: linearCss('0deg', 0.28),
+      barGlow: `rgba(${midRgb[0]}, ${midRgb[1]}, ${midRgb[2]}, 0.24)`,
+      peakCss: meta.stops[3],
+      peakGlow: `rgba(${peakRgb[0]}, ${peakRgb[1]}, ${peakRgb[2]}, 0.42)`,
+    };
+    heatThemeCache.set(key, data);
+    return data;
+  }
+
+  function heatCellVisual(ratio, themeId) {
+    const theme = getHeatThemeData(themeId);
+    if (!(ratio > 0)) {
+      return { active: false, peak: false, rgb: null, bg: '', glow: '' };
+    }
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const u = 0.2 + 0.8 * Math.pow(clamped, 0.58);
+    const rgb = theme.sample(u);
+    const peak = clamped >= 0.78;
+    const glowAlpha = peak ? 0.48 : 0.34;
+    return {
+      active: true,
+      peak,
+      rgb,
+      bg: `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`,
+      glow: `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${glowAlpha})`,
+    };
+  }
+
+  function applyHeatThemeVars(node, themeId) {
+    if (!node) return;
+    const theme = getHeatThemeData(themeId);
+    node.style.setProperty('--kw-heat-legend-bg', theme.gradient90);
+    node.style.setProperty('--kw-heat-bar-bg', theme.barGradient);
+    node.style.setProperty('--kw-heat-bar-glow', theme.barGlow);
+    node.style.setProperty('--kw-heat-peak-color', theme.peakCss);
+  }
+
+  function statsIsLightSurface(el) {
+    try {
+      const target = el || (statsUi && statsUi.els && statsUi.els.card) || document.body;
+      const color = getComputedStyle(target).color || '';
+      const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(color);
+      if (!match) return false;
+      const lum = 0.299 * Number(match[1]) + 0.587 * Number(match[2]) + 0.114 * Number(match[3]);
+      return lum < 128;
+    } catch {
+      return false;
+    }
+  }
 
   function scopeName(selector, fallback) {
     const node = document.querySelector(selector);
@@ -2308,6 +2947,63 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     row.appendChild(wrap);
     input.addEventListener('input', () => onInput(Number(input.value)));
     return { row, input, value };
+  }
+
+  function buildHeatThemePresets(scopes) {
+    const row = settingsRow(
+      scopes,
+      '热力图渐变',
+      '10 组电影胶片渐变与经典配色，切换后立即同步到统计热力图与每日柱图'
+    );
+    row.classList.add('kws-block');
+    const grid = document.createElement('div');
+    grid.className = 'kws-heat-presets';
+    const buttons = {};
+    const meta = document.createElement('div');
+    meta.className = 'kws-heat-meta';
+    const dotsWrap = document.createElement('span');
+    dotsWrap.className = 'kws-heat-meta-dots';
+    const hexText = document.createElement('span');
+    hexText.className = 'kws-heat-meta-hex';
+    meta.append(dotsWrap, hexText);
+    const showMeta = (id) => {
+      const t = getHeatThemeData(id);
+      dotsWrap.replaceChildren();
+      for (const stop of t.stops) {
+        const dot = document.createElement('span');
+        dot.className = 'kws-heat-meta-dot';
+        dot.style.background = stop;
+        dotsWrap.appendChild(dot);
+      }
+      const nameNode = document.createElement('span');
+      nameNode.textContent = `${t.label} · ${t.en}`;
+      dotsWrap.appendChild(nameNode);
+      hexText.textContent = t.stops.join(' · ');
+    };
+    for (const key of HEATMAP_THEME_KEYS) {
+      const theme = getHeatThemeData(key);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'kws-heat-preset';
+      button.dataset.heatTheme = key;
+      button.setAttribute('aria-label', `${theme.label}（${theme.en}）`);
+      button.title = `${theme.label} · ${theme.en} (${theme.stops.join(' → ')})`;
+      button.style.backgroundImage = theme.gradient135;
+      const label = document.createElement('span');
+      label.textContent = theme.label;
+      button.appendChild(label);
+      button.addEventListener('pointerenter', () => showMeta(key));
+      button.addEventListener('focus', () => showMeta(key));
+      button.addEventListener('click', () => {
+        selectStatsHeatTheme(key, { animate: true });
+      });
+      grid.appendChild(button);
+      buttons[key] = button;
+    }
+    grid.addEventListener('pointerleave', () => showMeta(state.heatmapTheme));
+    row.append(grid, meta);
+    showMeta(state.heatmapTheme);
+    return { row, buttons, showMeta };
   }
 
   function buildPresets(scopes) {
@@ -2483,6 +3179,9 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     statsRow.appendChild(statsSwitch);
     statsGroup.appendChild(statsRow);
 
+    const heatThemes = buildHeatThemePresets(scopes);
+    statsGroup.appendChild(heatThemes.row);
+
     const resetSec = scopedEl('section', 'sec', scopes.shell);
     const resetTitle = scopedEl('h3', 'sec-title', scopes.shell);
     resetTitle.textContent = '其他';
@@ -2515,6 +3214,8 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     settingsControls = {
       enableSwitch,
       presets: presets.buttons,
+      heatThemes: heatThemes.buttons,
+      showHeatMeta: heatThemes.showMeta,
       image: { hint: imageHint, status, customButton, pluginButton },
       fit,
       position,
@@ -2563,6 +3264,15 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     if (controls.statsSwitch) {
       controls.statsSwitch.classList.toggle('is-on', state.stats !== false);
       controls.statsSwitch.setAttribute('aria-checked', String(state.stats !== false));
+    }
+    if (controls.heatThemes) {
+      const activeHeat = heatThemeKey(state.heatmapTheme);
+      for (const [key, button] of Object.entries(controls.heatThemes)) {
+        const on = key === activeHeat;
+        button.classList.toggle('is-on', on);
+        button.setAttribute('aria-pressed', String(on));
+      }
+      if (typeof controls.showHeatMeta === 'function') controls.showHeatMeta(activeHeat);
     }
     controls.image.hint.textContent = currentLabel();
     controls.image.customButton.style.display = customAvailable ? '' : 'none';
@@ -2821,6 +3531,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       glass: round(clamp(num(s.glass, DEFAULTS.glass), 0, 0.95)),
       tips: s.tips !== false,
       stats: s.stats !== false,
+      heatmapTheme: heatThemeKey(s.heatmapTheme),
       customName: typeof s.customName === 'string' ? s.customName : '',
     };
   }
@@ -2936,7 +3647,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     const lines = [];
     lines.push(`Kimi Wallpaper debug (${WALLPAPER_BUILD}) · Ctrl+Shift+W 关闭`);
     lines.push(
-      `state: source=${state.source} preset=${state.preset} file=${state.file || '-'} fit=${state.fit} position=${state.position} opacity=${state.opacity} blur=${state.blur} dim=${state.dim} glass=${state.glass} tips=${state.tips}`
+      `state: source=${state.source} preset=${state.preset} file=${state.file || '-'} fit=${state.fit} position=${state.position} opacity=${state.opacity} blur=${state.blur} dim=${state.dim} glass=${state.glass} tips=${state.tips} heatmapTheme=${state.heatmapTheme}`
     );
     const layer = document.getElementById(ROOT_ID);
     if (layer) {
@@ -3252,6 +3963,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     document.documentElement.classList.toggle('kw-tips-on', on && state.tips);
     layer.hidden = !on;
     updateSettingsUi();
+    syncStatsHeatThemeFromState();
     scheduleStatsMount();
     if (!on) {
       teardownBandPopovers();
@@ -3742,10 +4454,82 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     return built;
   }
 
+  function restoreStatsHeatAxis(box) {
+    if (!box || !box._heatData) return;
+    const peakRow = box._heatData.peakRow;
+    const peakMonthIdx = box._heatData.peakMonthIdx;
+    for (const lab of box.querySelectorAll('.kw-stat-heat-ylab')) {
+      lab.classList.remove('is-active');
+      lab.classList.toggle('is-peak', peakRow >= 0 && Number(lab.dataset.row) === peakRow);
+    }
+    for (const lab of box.querySelectorAll('.kw-stat-heat-xlab')) {
+      lab.classList.remove('is-active');
+      lab.classList.toggle('is-peak', peakMonthIdx >= 0 && Number(lab.dataset.monthIdx) === peakMonthIdx);
+    }
+  }
+
+  function clearStatsHeatHover() {
+    if (statsHeatHoveredCell) {
+      statsHeatHoveredCell.classList.remove('is-hovered');
+      statsHeatHoveredCell = null;
+    }
+    if (statsHeatHoveredBox) {
+      statsHeatHoveredBox.classList.remove('is-hovering');
+      restoreStatsHeatAxis(statsHeatHoveredBox);
+      statsHeatHoveredBox = null;
+    }
+  }
+
+  function setStatsHeatHover(cell) {
+    const box = cell && typeof cell.closest === 'function' ? cell.closest('.kw-stat-heat-box') : null;
+    if (!box) {
+      clearStatsHeatHover();
+      return;
+    }
+    if (statsHeatHoveredBox && statsHeatHoveredBox !== box) {
+      clearStatsHeatHover();
+    }
+    if (statsHeatHoveredCell && statsHeatHoveredCell !== cell) {
+      statsHeatHoveredCell.classList.remove('is-hovered');
+    }
+    statsHeatHoveredBox = box;
+    statsHeatHoveredCell = cell;
+    box.classList.add('is-hovering');
+    cell.classList.add('is-hovered');
+    if (cell.style.opacity && cell.style.opacity !== '1') {
+      cell.style.removeProperty('opacity');
+      cell.style.removeProperty('transform');
+    }
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    for (const lab of box.querySelectorAll('.kw-stat-heat-ylab')) {
+      const match = Number(lab.dataset.row) === row;
+      lab.classList.toggle('is-active', match);
+      if (match) lab.classList.remove('is-peak');
+    }
+    const xLabs = Array.from(box.querySelectorAll('.kw-stat-heat-xlab'));
+    let activeMonth = null;
+    for (const lab of xLabs) {
+      const startCol = Number(lab.dataset.col);
+      if (startCol <= col) activeMonth = lab;
+    }
+    if (!activeMonth && xLabs.length > 0) activeMonth = xLabs[0];
+    for (const lab of xLabs) {
+      const match = lab === activeMonth;
+      lab.classList.toggle('is-active', match);
+      if (match) lab.classList.remove('is-peak');
+    }
+  }
+
   function hideStatsHeatTip() {
+    clearStatsHeatHover();
     if (statsHeatTipEl) {
       statsHeatTipEl.classList.remove('positioned');
       statsHeatTipEl.setAttribute('aria-hidden', 'true');
+    }
+    if (statsHeatCardEl) {
+      statsHeatCardEl.classList.remove('positioned');
+      statsHeatCardEl.setAttribute('aria-hidden', 'true');
     }
     if (statsUi) statsUi.heatTipCell = null;
   }
@@ -3763,9 +4547,179 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     return tip;
   }
 
+  function ensureStatsHeatCard() {
+    if (statsHeatCardEl && statsHeatCardEl.isConnected) return statsHeatCardEl;
+    const card = document.createElement('div');
+    card.className = 'ui-tip-surface ui-tip__bubble kw-stat-heat-tip kw-stat-heat-card';
+    card.setAttribute('role', 'tooltip');
+    card.setAttribute('aria-hidden', 'true');
+    const scope = scopeName('.ui-tip__bubble:not(.kw-stat-heat-tip)', 'data-v-5aac5305');
+    if (scope) card.setAttribute(scope, '');
+    const head = statsEl('div', 'kw-stat-hc-head');
+    const titleWrap = statsEl('div', 'kw-stat-hc-title-wrap');
+    const dot = statsEl('span', 'kw-stat-hc-dot');
+    const dayEl = statsEl('span', 'kw-stat-hc-day');
+    titleWrap.append(dot, dayEl);
+    const dateEl = statsEl('span', 'kw-stat-hc-date');
+    head.append(titleWrap, dateEl);
+
+    const hero = statsEl('div', 'kw-stat-hc-hero');
+    const valRow = statsEl('div', 'kw-stat-hc-val-row');
+    const valEl = statsEl('span', 'kw-stat-hc-val');
+    const badgeEl = statsEl('span', 'kw-stat-hc-badge');
+    valRow.append(valEl, badgeEl);
+    const subEl = statsEl('div', 'kw-stat-hc-sub');
+    hero.append(valRow, subEl);
+
+    const tiles = statsEl('div', 'kw-stat-hc-tiles');
+    const tile1 = statsEl('div', 'kw-stat-hc-tile');
+    const t1Label = statsEl('span', 'kw-stat-hc-tile-label');
+    const t1ValWrap = statsEl('div', 'kw-stat-hc-tile-val');
+    const t1Val = statsEl('b');
+    const t1Rank = statsEl('span');
+    t1ValWrap.append(t1Val, t1Rank);
+    tile1.append(t1Label, t1ValWrap);
+
+    const tile2 = statsEl('div', 'kw-stat-hc-tile');
+    const t2Label = statsEl('span', 'kw-stat-hc-tile-label');
+    const t2ValWrap = statsEl('div', 'kw-stat-hc-tile-val');
+    const t2Val = statsEl('b');
+    const t2Rank = statsEl('span');
+    t2ValWrap.append(t2Val, t2Rank);
+    tile2.append(t2Label, t2ValWrap);
+    tiles.append(tile1, tile2);
+
+    const foot = statsEl('div', 'kw-stat-hc-foot');
+    const footLabel = statsEl('span', 'kw-stat-hc-foot-label');
+    const footVal = statsEl('span', 'kw-stat-hc-foot-val');
+    foot.append(footLabel, footVal);
+
+    card.append(head, hero, tiles, foot);
+    card._refs = {
+      dot,
+      dayEl,
+      dateEl,
+      valEl,
+      badgeEl,
+      subEl,
+      t1Label,
+      t1Val,
+      t1Rank,
+      t2Label,
+      t2Val,
+      t2Rank,
+      footLabel,
+      footVal,
+    };
+    document.body.appendChild(card);
+    statsHeatCardEl = card;
+    return card;
+  }
+
+  function showStatsHeatCard(cell) {
+    if (statsDayPopEl) return;
+    const meta = cell && cell._heatMeta;
+    if (!meta) return;
+    if (statsHeatTipEl) {
+      statsHeatTipEl.classList.remove('positioned');
+      statsHeatTipEl.setAttribute('aria-hidden', 'true');
+    }
+    const card = ensureStatsHeatCard();
+    const r = card._refs;
+    const themeId = heatThemeKey(state.heatmapTheme);
+    const visual = heatCellVisual(meta.ratio, themeId);
+    r.dot.style.background = visual.active
+      ? visual.bg
+      : 'color-mix(in srgb, currentColor 18%, transparent)';
+    r.dayEl.textContent = meta.weekdayFull;
+    r.dateEl.textContent = meta.dateLabel;
+    r.valEl.textContent = meta.tokens > 0 ? statsFormatCompact(meta.tokens) : '0';
+
+    if (meta.tokens > 0 && meta.avgActive > 0) {
+      const mult = meta.tokens / meta.avgActive;
+      const multText = `${mult.toFixed(1)}×`;
+      if (mult >= 1.05) {
+        r.badgeEl.textContent = `↗ ${multText}`;
+        r.badgeEl.dataset.tone = 'up';
+      } else if (mult <= 0.95) {
+        r.badgeEl.textContent = `↘ ${multText}`;
+        r.badgeEl.dataset.tone = 'down';
+      } else {
+        r.badgeEl.textContent = `→ ${multText}`;
+        delete r.badgeEl.dataset.tone;
+      }
+      r.badgeEl.hidden = false;
+    } else {
+      r.badgeEl.hidden = true;
+      delete r.badgeEl.dataset.tone;
+    }
+
+    const subParts = [];
+    if (meta.tokens > 0) {
+      subParts.push(
+        meta.avgActive > 0
+          ? `tokens · 对比活跃日均 ${statsFormatCompact(meta.avgActive)}`
+          : 'tokens'
+      );
+      if (meta.pricedTokens > 0) subParts.push(`约 ${statsFormatUsd(meta.cost)}`);
+    } else {
+      subParts.push('当日无用量记录');
+    }
+    r.subEl.textContent = subParts.join(' · ');
+
+    r.t1Label.textContent = `${meta.weekdayFull}均值`;
+    r.t1Val.textContent = meta.weekdayAvg > 0 ? statsFormatCompact(meta.weekdayAvg) : '—';
+    r.t1Rank.textContent = meta.weekdayRank > 0 ? `#${meta.weekdayRank} / 7` : '';
+
+    r.t2Label.textContent = '该周日均';
+    r.t2Val.textContent = meta.weekAvg > 0 ? statsFormatCompact(meta.weekAvg) : '—';
+    r.t2Rank.textContent =
+      meta.weekRank > 0 && meta.activeWeekCount > 0
+        ? `#${meta.weekRank} / ${meta.activeWeekCount}`
+        : '';
+
+    r.footLabel.textContent = meta.tokens > 0 ? '活跃日排名' : '提示';
+    r.footVal.textContent =
+      meta.tokens > 0 && meta.overallRank > 0
+        ? `#${meta.overallRank} / ${meta.activeDayCount} · 点击看排行`
+        : '点击查看当日记录';
+
+    const rect = cell.getBoundingClientRect();
+    const cardW = card.offsetWidth || 232;
+    const cardH = card.offsetHeight || 152;
+    const margin = 10;
+    let left = rect.right + 12;
+    if (left + cardW > window.innerWidth - margin) {
+      left = rect.left - cardW - 12;
+    }
+    left = Math.max(margin, Math.min(window.innerWidth - cardW - margin, left));
+    let top = rect.top - 10;
+    if (top + cardH > window.innerHeight - margin) {
+      top = window.innerHeight - cardH - margin;
+    }
+    if (top < margin) top = margin;
+    card.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+    if (!card.classList.contains('positioned')) {
+      card.classList.add('positioned');
+      card.setAttribute('aria-hidden', 'false');
+    }
+    setStatsHeatHover(cell);
+    if (statsUi) statsUi.heatTipCell = cell;
+  }
+
   function showStatsHeatTip(cell) {
     if (statsDayPopEl) return;
-    if (!cell || !cell.dataset.tip) return;
+    if (!cell) return;
+    if (cell._heatMeta) {
+      showStatsHeatCard(cell);
+      return;
+    }
+    if (!cell.dataset.tip) return;
+    clearStatsHeatHover();
+    if (statsHeatCardEl) {
+      statsHeatCardEl.classList.remove('positioned');
+      statsHeatCardEl.setAttribute('aria-hidden', 'true');
+    }
     const tip = ensureStatsHeatTip();
     if (tip.textContent !== cell.dataset.tip) tip.textContent = cell.dataset.tip;
     tip.classList.add('positioned');
@@ -3779,6 +4733,356 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     tip.style.left = `${Math.round(left)}px`;
     tip.style.top = `${Math.round(top)}px`;
     if (statsUi) statsUi.heatTipCell = cell;
+  }
+
+  function resetHeatBoxCells(box) {
+    if (!box || !box._heatData) return;
+    const hd = box._heatData;
+    for (const cell of hd.cells) {
+      cell.style.removeProperty('opacity');
+      cell.style.removeProperty('transform');
+    }
+    if (hd.peakValEl) {
+      hd.peakValEl.classList.remove('is-ticking');
+      hd.peakValEl.textContent = hd.finalPeakText;
+    }
+  }
+
+  function cancelStatsHeatSweep(snapTheme = true) {
+    if (statsHeatRevealFrame) {
+      window.cancelAnimationFrame(statsHeatRevealFrame);
+      statsHeatRevealFrame = 0;
+    }
+    const anim = statsHeatSweep;
+    if (!anim) return;
+    statsHeatSweep = null;
+    if (anim.frame) window.cancelAnimationFrame(anim.frame);
+    anim.frame = 0;
+    if (anim.ctx && anim.canvas) {
+      anim.ctx.clearRect(0, 0, anim.canvas.width, anim.canvas.height);
+    }
+    const box = anim.box;
+    if (box && box._heatData) {
+      if (snapTheme) applyHeatBoxVisuals(box, heatThemeKey(state.heatmapTheme));
+      resetHeatBoxCells(box);
+    }
+  }
+
+  function scheduleStatsHeatReveal(box, attempt = 0) {
+    if (!box || destroyed) return;
+    if (statsHeatRevealFrame) {
+      window.cancelAnimationFrame(statsHeatRevealFrame);
+      statsHeatRevealFrame = 0;
+    }
+    statsHeatRevealFrame = window.requestAnimationFrame(() => {
+      statsHeatRevealFrame = 0;
+      if (destroyed || !box.isConnected || statsToggleAnim || statsRangeAnim) {
+        resetHeatBoxCells(box);
+        return;
+      }
+      const rect = box._heatData && box._heatData.stage ? box._heatData.stage.getBoundingClientRect() : null;
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) {
+        if (attempt < 2) {
+          scheduleStatsHeatReveal(box, attempt + 1);
+        } else {
+          resetHeatBoxCells(box);
+        }
+        return;
+      }
+      startStatsHeatSweep(box, 'reveal');
+    });
+  }
+
+  function applyHeatCellStyle(cell, visual) {
+    if (visual.active) {
+      cell.dataset.active = '1';
+      cell.dataset.peak = visual.peak ? '1' : '0';
+      cell.style.backgroundColor = visual.bg;
+      cell.style.setProperty('--kw-cell-glow', visual.glow);
+    } else {
+      cell.dataset.active = '0';
+      cell.dataset.peak = '0';
+      cell.style.removeProperty('background-color');
+      cell.style.removeProperty('--kw-cell-glow');
+    }
+  }
+
+  function applyHeatBoxVisuals(box, themeId) {
+    if (!box || !box._heatData) return;
+    const key = heatThemeKey(themeId);
+    const theme = getHeatThemeData(key);
+    box.dataset.theme = key;
+    applyHeatThemeVars(box, key);
+    const hd = box._heatData;
+    if (hd.themeTagEl) hd.themeTagEl.textContent = theme.label;
+    for (const cell of hd.cells) {
+      const ratio = cell._heatMeta ? cell._heatMeta.ratio : 0;
+      applyHeatCellStyle(cell, heatCellVisual(ratio, key));
+    }
+  }
+
+  function startStatsHeatSweep(box, mode = 'reveal', { themeId } = {}) {
+    if (!box || !box.isConnected || !box._heatData) return;
+    const key = heatThemeKey(themeId || state.heatmapTheme);
+    const hd = box._heatData;
+    const theme = getHeatThemeData(key);
+
+    if (statsHeatRevealFrame) {
+      window.cancelAnimationFrame(statsHeatRevealFrame);
+      statsHeatRevealFrame = 0;
+    }
+    if (statsHeatSweep) {
+      const prev = statsHeatSweep;
+      statsHeatSweep = null;
+      if (prev.frame) window.cancelAnimationFrame(prev.frame);
+      if (prev.ctx && prev.canvas) prev.ctx.clearRect(0, 0, prev.canvas.width, prev.canvas.height);
+      if (prev.box && prev.box._heatData) resetHeatBoxCells(prev.box);
+    }
+
+    box.dataset.theme = key;
+    applyHeatThemeVars(box, key);
+    if (hd.themeTagEl) hd.themeTagEl.textContent = theme.label;
+
+    const canvas = hd.canvas;
+    const stage = hd.stage;
+    const grid = hd.grid;
+    if (!canvas || !stage || !grid) {
+      applyHeatBoxVisuals(box, key);
+      resetHeatBoxCells(box);
+      return;
+    }
+    const stageRect = stage.getBoundingClientRect();
+    const gridRect = grid.getBoundingClientRect();
+    if (!(stageRect.width > 0) || !(stageRect.height > 0) || !(gridRect.width > 0)) {
+      applyHeatBoxVisuals(box, key);
+      resetHeatBoxCells(box);
+      return;
+    }
+
+    const pad = 10;
+    const cssW = stageRect.width + pad * 2;
+    const cssH = stageRect.height + pad * 2;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      applyHeatBoxVisuals(box, key);
+      resetHeatBoxCells(box);
+      return;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const gridOffX = gridRect.left - stageRect.left + pad;
+    const gridOffY = gridRect.top - stageRect.top + pad;
+    const colW = gridRect.width / STATS_HEAT_WEEKS;
+    const rowH = gridRect.height / 7;
+
+    const cellEntries = [];
+    for (const cell of hd.cells) {
+      const col = Number(cell.dataset.col);
+      const row = Number(cell.dataset.row);
+      const visual = heatCellVisual(cell._heatMeta ? cell._heatMeta.ratio : 0, key);
+      cellEntries.push({
+        cell,
+        col,
+        row,
+        visual,
+        meta: cell._heatMeta,
+        threshold: col + row * 0.42,
+        revealed: false,
+      });
+      if (mode === 'reveal') {
+        applyHeatCellStyle(cell, visual);
+        cell.style.opacity = '0';
+        cell.style.transform = 'scale(0.84)';
+      } else {
+        cell.style.removeProperty('opacity');
+        cell.style.removeProperty('transform');
+      }
+    }
+
+    if (mode === 'reveal' && hd.peakValEl) {
+      hd.peakValEl.classList.add('is-ticking');
+      hd.peakValEl.textContent = hd.hasData ? '--/-- · —' : '—';
+    }
+
+    const lightMode = statsIsLightSurface(box);
+    const particles = [];
+    const sparkRgb = lightMode ? theme.rgbs[1] : theme.rgbs[3];
+    const midRgb = theme.rgbs[2];
+    const deepRgb = theme.rgbs[1];
+    let runningBestTokens = 0;
+    let runningBestLabel = '';
+
+    const spawnCellDust = (entry) => {
+      const cx = gridOffX + (entry.col + 0.5) * colW;
+      const cy = gridOffY + (entry.row + 0.5) * rowH;
+      const ratio = entry.meta ? entry.meta.ratio : 0;
+      const count = ratio > 0.65 ? 7 : ratio > 0.2 ? 5 : ratio > 0 ? 4 : 2;
+      for (let p = 0; p < count; p += 1) {
+        let rgb;
+        const roll = Math.random();
+        if (entry.visual.rgb && roll < 0.52) rgb = entry.visual.rgb;
+        else if (roll < 0.76) rgb = sparkRgb;
+        else if (roll < 0.92) rgb = midRgb;
+        else rgb = deepRgb;
+        const isSpark = p === 0 && roll > 0.55;
+        particles.push({
+          x: cx + (Math.random() - 0.5) * colW * 1.45,
+          y: cy + (Math.random() - 0.5) * rowH * 1.35,
+          vx: 0.55 + Math.random() * 1.55,
+          vy: (Math.random() - 0.56) * 1.25,
+          r: isSpark ? 1.5 + Math.random() * 1.15 : 0.7 + Math.random() * 1.1,
+          age: 0,
+          life: 320 + Math.random() * 290,
+          rgb,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    };
+
+    const sweepDuration = mode === 'morph' ? 860 : 1080;
+    const maxThreshold = STATS_HEAT_WEEKS + 3.2;
+    const anim = {
+      frame: 0,
+      box,
+      canvas,
+      ctx,
+      startedAt: 0,
+      lastAt: 0,
+    };
+    statsHeatSweep = anim;
+
+    const tick = (now) => {
+      if (statsHeatSweep !== anim || !box.isConnected) {
+        if (statsHeatSweep === anim) statsHeatSweep = null;
+        ctx.clearRect(0, 0, cssW, cssH);
+        resetHeatBoxCells(box);
+        return;
+      }
+      if (!anim.startedAt) {
+        anim.startedAt = now;
+        anim.lastAt = now;
+      }
+      const dt = Math.min(34, Math.max(8, now - anim.lastAt));
+      anim.lastAt = now;
+      const elapsed = now - anim.startedAt;
+      const rawT = Math.min(1, elapsed / sweepDuration);
+      const eased = 1 - Math.pow(1 - rawT, 1.75);
+      const front = rawT >= 1 ? Infinity : eased * maxThreshold;
+
+      let peakChanged = false;
+      for (let i = 0; i < cellEntries.length; i += 1) {
+        const entry = cellEntries[i];
+        if (entry.revealed || entry.threshold > front) continue;
+        entry.revealed = true;
+        spawnCellDust(entry);
+        if (mode === 'morph') {
+          applyHeatCellStyle(entry.cell, entry.visual);
+        } else {
+          entry.cell.style.removeProperty('opacity');
+          entry.cell.style.removeProperty('transform');
+        }
+        if (mode === 'reveal' && entry.meta && entry.meta.tokens > runningBestTokens) {
+          runningBestTokens = entry.meta.tokens;
+          runningBestLabel = `${entry.meta.shortLabel} · ${statsFormatCompact(entry.meta.tokens)}`;
+          peakChanged = true;
+        }
+      }
+      if (peakChanged && hd.peakValEl && runningBestLabel) {
+        hd.peakValEl.textContent = runningBestLabel;
+      }
+
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.globalCompositeOperation = lightMode ? 'source-over' : 'lighter';
+      if (rawT < 0.96) {
+        const bandX = gridOffX + (Math.min(maxThreshold, front) / maxThreshold) * gridRect.width;
+        const bandY = gridOffY + gridRect.height * 0.5;
+        const rx = Math.max(28, colW * 3.2);
+        const ry = gridRect.height * 0.72;
+        const bandAlpha = Math.sin(rawT * Math.PI) * (lightMode ? 0.14 : 0.22);
+        ctx.save();
+        ctx.translate(bandX, bandY);
+        ctx.scale(1, ry / rx);
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        grad.addColorStop(0, `rgba(${sparkRgb[0]}, ${sparkRgb[1]}, ${sparkRgb[2]}, ${(bandAlpha * 0.9).toFixed(3)})`);
+        grad.addColorStop(0.42, `rgba(${midRgb[0]}, ${midRgb[1]}, ${midRgb[2]}, ${(bandAlpha * 0.65).toFixed(3)})`);
+        grad.addColorStop(0.75, `rgba(${deepRgb[0]}, ${deepRgb[1]}, ${deepRgb[2]}, ${(bandAlpha * 0.25).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${deepRgb[0]}, ${deepRgb[1]}, ${deepRgb[2]}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const stepScale = dt / 16.67;
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const pt = particles[i];
+        pt.age += dt;
+        if (pt.age >= pt.life) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const progress = pt.age / pt.life;
+        pt.vx *= Math.pow(0.974, stepScale);
+        pt.vy = pt.vy * Math.pow(0.972, stepScale) + Math.sin(pt.phase + progress * 5.6) * 0.045 * stepScale;
+        pt.x += pt.vx * stepScale;
+        pt.y += pt.vy * stepScale;
+        const fadeIn = Math.min(1, progress * 6);
+        const fadeOut = Math.pow(1 - progress, 1.3);
+        const twinkle = 0.74 + 0.26 * Math.sin(pt.phase + progress * 15);
+        const alpha = Math.max(0, Math.min(0.95, fadeIn * fadeOut * twinkle * (lightMode ? 0.76 : 0.95)));
+        ctx.fillStyle = `rgba(${pt.rgb[0]}, ${pt.rgb[1]}, ${pt.rgb[2]}, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+
+      if (rawT < 1 || particles.length > 0) {
+        anim.frame = window.requestAnimationFrame(tick);
+      } else {
+        anim.frame = 0;
+        statsHeatSweep = null;
+        resetHeatBoxCells(box);
+      }
+    };
+    anim.frame = window.requestAnimationFrame(tick);
+  }
+
+  function selectStatsHeatTheme(themeId, { animate = true } = {}) {
+    const key = heatThemeKey(themeId);
+    state.heatmapTheme = key;
+    saveSettings();
+    updateSettingsUi();
+    if (statsUi) statsUi.renderedHeatTheme = key;
+    if (statsUi && statsUi.els && statsUi.els.card) {
+      applyHeatThemeVars(statsUi.els.card, key);
+      const bars = statsUi.els.card.querySelector('.kw-stat-bars');
+      if (bars) applyHeatThemeVars(bars, key);
+      const box = statsUi.els.card.querySelector('.kw-stat-heat-box');
+      if (box && box._heatData) {
+        if (animate && !statsToggleAnim && !statsRangeAnim) {
+          startStatsHeatSweep(box, 'morph', { themeId: key });
+        } else {
+          applyHeatBoxVisuals(box, key);
+        }
+      }
+    }
+  }
+
+  function syncStatsHeatThemeFromState() {
+    if (!statsUi || !statsUi.els || !statsUi.els.card) return;
+    const key = heatThemeKey(state.heatmapTheme);
+    applyHeatThemeVars(statsUi.els.card, key);
+    const bars = statsUi.els.card.querySelector('.kw-stat-bars');
+    if (bars) applyHeatThemeVars(bars, key);
+    if (statsUi.renderedHeatTheme === key) return;
+    statsUi.renderedHeatTheme = key;
+    const box = statsUi.els.card.querySelector('.kw-stat-heat-box');
+    if (box && box._heatData) applyHeatBoxVisuals(box, key);
   }
 
   function closeStatsDayPop() {
@@ -3932,6 +5236,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   }
 
   function bindStatsHeatmapHover(grid, cellSelector = '.kw-stat-heat-cell') {
+    const isHeatGrid = cellSelector === '.kw-stat-heat-cell';
     const pick = (event) => {
       const target = event.target;
       if (!target || typeof target.closest !== 'function') return null;
@@ -3945,15 +5250,18 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       }
       const cell = pick(event);
       if (!cell) {
-        hideStatsHeatTip();
+        // Keep focus & native tooltip steady while traversing 3px inter-cell gaps
+        if (isHeatGrid) return;
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function' || !target.closest('.kw-stat-bar-plot')) {
+          hideStatsHeatTip();
+        }
         return;
       }
-      if (
-        statsHeatTipEl &&
-        statsHeatTipEl.classList.contains('positioned') &&
-        statsUi &&
-        statsUi.heatTipCell === cell
-      ) {
+      const tipActive = cell._heatMeta
+        ? Boolean(statsHeatCardEl && statsHeatCardEl.classList.contains('positioned'))
+        : Boolean(statsHeatTipEl && statsHeatTipEl.classList.contains('positioned'));
+      if (tipActive && statsUi && statsUi.heatTipCell === cell) {
         return;
       }
       showStatsHeatTip(cell);
@@ -4002,6 +5310,8 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       triggerEl: null,
       projectMenuOpen: false,
       heatTipCell: null,
+      heatSweepSig: '',
+      renderedHeatTheme: '',
       composerObserved: null,
       pendingRender: false,
     };
@@ -4083,6 +5393,9 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       anim.heatmap.style.removeProperty('opacity');
       anim.heatmap.style.removeProperty('transform');
     }
+    if (!discardDom && anim.sweepHeatBox) {
+      resetHeatBoxCells(anim.sweepHeatBox);
+    }
     if (!discardDom && anim.stage && anim.stage.parentNode) {
       if (anim.heatmap && anim.heatmap.parentNode === anim.stage) {
         anim.heatmap.style.removeProperty('margin-top');
@@ -4096,14 +5409,20 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   function finishStatsRangeAnimation(anim) {
     if (statsRangeAnim !== anim) return;
     const pending = Boolean(statsUi && statsUi.pendingRender);
+    const sweepBox = anim.sweepHeatBox || null;
     if (statsUi) statsUi.pendingRender = false;
     cancelStatsRangeAnimation(false);
-    if (pending && statsUi && !statsToggleAnim) renderStatsBody();
+    if (pending && statsUi && !statsToggleAnim) {
+      renderStatsBody();
+    } else if (sweepBox && sweepBox.isConnected) {
+      startStatsHeatSweep(sweepBox, 'reveal');
+    }
   }
 
   function startStatsRangeSwitch(value) {
     if (!statsUi || statsUi.range === value) return;
     if (statsRangeAnim) cancelStatsRangeAnimation(false);
+    cancelStatsHeatSweep(true);
     const oldHeatmap =
       statsUi.els && statsUi.els.card ? statsUi.els.card.querySelector('.kw-stat-viz') : null;
     const oldRect = oldHeatmap ? oldHeatmap.getBoundingClientRect() : null;
@@ -4126,6 +5445,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     hideStatsHeatTip();
     closeStatsDayPop();
     const ghost = oldHeatmap.cloneNode(true);
+    for (const c of ghost.querySelectorAll('canvas')) c.remove();
     ghost.classList.add('kw-stat-viz-ghost');
     ghost.setAttribute('aria-hidden', 'true');
     ghost.style.left = `${oldRect.left}px`;
@@ -4136,6 +5456,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     document.body.appendChild(ghost);
     statsUi.range = value;
     statsUi.pendingRender = false;
+    if (value === 'all') statsUi.heatSweepSig = '__defer__';
     renderStatsBody();
     if (!statsUi || !statsUi.els || !statsUi.els.card) {
       ghost.remove();
@@ -4162,7 +5483,10 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     const toHeight = newRect.height;
     stage.style.height = `${fromHeight}px`;
     if (statsShell) statsShell.classList.add('is-reranging');
-    const cells = Array.from(newHeatmap.querySelectorAll('.kw-stat-heat-cell, .kw-stat-bar-col'));
+    const isCalendar = newHeatmap.dataset.layout === 'calendar';
+    const cells = isCalendar
+      ? []
+      : Array.from(newHeatmap.querySelectorAll('.kw-stat-bar-col'));
     const maxDelay = 90;
     const stepDelay = cells.length > 1 ? maxDelay / (cells.length - 1) : 0;
     cells.forEach((cell, index) => {
@@ -4174,6 +5498,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       ghost,
       stage,
       heatmap: newHeatmap,
+      sweepHeatBox: isCalendar ? newHeatmap : null,
       cells,
       fromHeight,
       toHeight,
@@ -4574,6 +5899,9 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   async function toggleStatsExpanded() {
     if (!statsUi || statsToggleAnim) return;
     if (statsRangeAnim) cancelStatsRangeAnimation(false);
+    cancelStatsHeatSweep(true);
+    hideStatsHeatTip();
+    closeStatsDayPop();
     const expanding = !statsUi.expanded;
     if (!statsShell) {
       statsUi.expanded = expanding;
@@ -4948,7 +6276,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       todayDate.getDate() - ((STATS_HEAT_WEEKS - 1) * 7 + dow),
       12
     );
-    const cells = [];
+    const items = [];
     for (let col = 0; col < STATS_HEAT_WEEKS; col += 1) {
       for (let row = 0; row < 7; row += 1) {
         const date = new Date(
@@ -4957,44 +6285,262 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
           startDate.getDate() + col * 7 + row,
           12
         );
-        cells.push({ day: statsLocalDay(date), date });
+        const day = statsLocalDay(date);
+        const dayData = view.daily.get(day);
+        const tokens = dayData ? dayData.total : 0;
+        items.push({
+          col,
+          row,
+          day,
+          date,
+          dayData,
+          tokens,
+          cost: dayData ? dayData.cost || 0 : 0,
+          pricedTokens: dayData ? dayData.pricedTokens || 0 : 0,
+        });
       }
     }
+
     let maxDay = 0;
-    for (const item of cells) {
-      const dayData = view.daily.get(item.day);
-      const total = dayData ? dayData.total : 0;
-      if (total > maxDay) maxDay = total;
-    }
-    const grid = statsEl('div', 'kw-stat-heatmap kw-stat-viz');
-    grid.dataset.range = 'all';
-    grid.dataset.layout = 'calendar';
-    for (const item of cells) {
-      const dayData = view.daily.get(item.day);
-      const tokens = dayData ? dayData.total : 0;
-      let level = 0;
-      if (tokens > 0 && maxDay > 0) {
-        const ratio = tokens / maxDay;
-        level = ratio > 0.78 ? 5 : ratio > 0.5 ? 4 : ratio > 0.28 ? 3 : ratio > 0.12 ? 2 : 1;
+    let peakItem = null;
+    let totalWindowTokens = 0;
+    const activeItems = [];
+    const weekdaySums = new Array(7).fill(0);
+    const weekdayCounts = new Array(7).fill(0);
+    const weekSums = new Array(STATS_HEAT_WEEKS).fill(0);
+    const weekCounts = new Array(STATS_HEAT_WEEKS).fill(0);
+
+    for (const item of items) {
+      if (item.tokens > 0) {
+        totalWindowTokens += item.tokens;
+        activeItems.push(item);
+        weekdaySums[item.row] += item.tokens;
+        weekdayCounts[item.row] += 1;
+        weekSums[item.col] += item.tokens;
+        weekCounts[item.col] += 1;
+        if (item.tokens > maxDay) {
+          maxDay = item.tokens;
+          peakItem = item;
+        }
       }
+    }
+
+    const avgActive = activeItems.length > 0 ? totalWindowTokens / activeItems.length : 0;
+    const weekdayAvgs = weekdaySums.map((sum, idx) =>
+      weekdayCounts[idx] > 0 ? sum / weekdayCounts[idx] : 0
+    );
+    const weekAvgs = weekSums.map((sum, idx) =>
+      weekCounts[idx] > 0 ? sum / weekCounts[idx] : 0
+    );
+
+    const weekdayRanks = new Array(7).fill(0);
+    weekdayAvgs
+      .map((val, idx) => ({ val, idx }))
+      .filter((entry) => entry.val > 0)
+      .sort((a, b) => b.val - a.val)
+      .forEach((entry, rank) => {
+        weekdayRanks[entry.idx] = rank + 1;
+      });
+
+    const weekRankEntries = weekAvgs
+      .map((val, idx) => ({ val, idx }))
+      .filter((entry) => entry.val > 0)
+      .sort((a, b) => b.val - a.val);
+    const activeWeekCount = weekRankEntries.length;
+    const weekRanks = new Array(STATS_HEAT_WEEKS).fill(0);
+    weekRankEntries.forEach((entry, rank) => {
+      weekRanks[entry.idx] = rank + 1;
+    });
+
+    const overallRankMap = new Map();
+    [...activeItems]
+      .sort((a, b) => b.tokens - a.tokens)
+      .forEach((entry, idx) => {
+        overallRankMap.set(entry.day, idx + 1);
+      });
+
+    const themeKey = heatThemeKey(state.heatmapTheme);
+    const theme = getHeatThemeData(themeKey);
+    if (statsUi) statsUi.renderedHeatTheme = themeKey;
+
+    const box = statsEl('div', 'kw-stat-heat-box kw-stat-viz');
+    box.dataset.range = 'all';
+    box.dataset.layout = 'calendar';
+    box.dataset.theme = themeKey;
+    applyHeatThemeVars(box, themeKey);
+
+    const finalPeakText = peakItem
+      ? `${peakItem.date.getMonth() + 1}月${peakItem.date.getDate()}日 · ${statsFormatCompact(peakItem.tokens)}`
+      : '—';
+
+    const head = statsEl('div', 'kw-stat-heat-head');
+    const titleWrap = statsEl('div', 'kw-stat-heat-title-wrap');
+    titleWrap.append(
+      statsEl('div', 'kw-stat-heat-title', '活跃热力图'),
+      statsEl(
+        'div',
+        'kw-stat-heat-sub',
+        activeItems.length > 0
+          ? `近 30 周每日 Token 用量 · 活跃 ${statsFormatInt(activeItems.length)} 天`
+          : '近 30 周每日 Token 用量分布'
+      )
+    );
+    const peakWrap = statsEl('div', 'kw-stat-heat-peak');
+    const peakLabel = statsEl('span', 'kw-stat-heat-peak-label', '峰值单日');
+    const peakValEl = statsEl('span', 'kw-stat-heat-peak-val', finalPeakText);
+    if (peakItem) {
+      peakValEl.title = `${HEATMAP_WEEKDAY_FULL[peakItem.row]} ${statsFullDay(peakItem.day)} · ${statsFormatInt(peakItem.tokens)} tokens`;
+    }
+    peakWrap.append(peakLabel, peakValEl);
+    head.append(titleWrap, peakWrap);
+    box.appendChild(head);
+
+    const stage = statsEl('div', 'kw-stat-heat-stage');
+    const yAxis = statsEl('div', 'kw-stat-heat-y');
+    yAxis.setAttribute('aria-hidden', 'true');
+    for (let row = 0; row < 7; row += 1) {
+      const lab = statsEl('span', 'kw-stat-heat-ylab', HEATMAP_WEEKDAYS[row]);
+      lab.dataset.row = String(row);
+      if (peakItem && peakItem.row === row) lab.classList.add('is-peak');
+      yAxis.appendChild(lab);
+    }
+
+    const mainCol = statsEl('div', 'kw-stat-heat-main');
+    const grid = statsEl('div', 'kw-stat-heatmap');
+    grid.setAttribute('aria-label', '近 30 周 Token 使用热力图');
+
+    const monthMarkers = [];
+    let lastMonth = -1;
+    for (let col = 0; col < STATS_HEAT_WEEKS; col += 1) {
+      const colStart = items[col * 7].date;
+      const month = colStart.getMonth();
+      if (month !== lastMonth) {
+        if (monthMarkers.length === 0 || col - monthMarkers[monthMarkers.length - 1].col >= 3) {
+          monthMarkers.push({ col, label: `${month + 1}月` });
+        }
+        lastMonth = month;
+      }
+    }
+
+    let peakMonthIdx = -1;
+    if (peakItem && monthMarkers.length > 0) {
+      for (let i = 0; i < monthMarkers.length; i += 1) {
+        if (monthMarkers[i].col <= peakItem.col) peakMonthIdx = i;
+      }
+      if (peakMonthIdx < 0) peakMonthIdx = 0;
+    }
+
+    const cellNodes = [];
+    for (const item of items) {
+      const ratio = item.tokens > 0 && maxDay > 0 ? item.tokens / maxDay : 0;
+      const level =
+        ratio > 0.78 ? 5 : ratio > 0.5 ? 4 : ratio > 0.28 ? 3 : ratio > 0.12 ? 2 : ratio > 0 ? 1 : 0;
+      const visual = heatCellVisual(ratio, themeKey);
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.className = 'kw-stat-heat-cell';
       cell.tabIndex = -1;
       cell.dataset.level = String(level);
       cell.dataset.day = item.day;
+      cell.dataset.col = String(item.col);
+      cell.dataset.row = String(item.row);
+      applyHeatCellStyle(cell, visual);
       const dateLabel = `${item.date.getMonth() + 1}月${item.date.getDate()}日`;
-      let tipText = tokens > 0 ? `${dateLabel} · 已用 ${statsFormatCompact(tokens)} tokens` : `${dateLabel} · 无记录`;
-      if (dayData && dayData.pricedTokens > 0) {
-        tipText += ` · 约 ${statsFormatUsd(dayData.cost)}`;
-      }
+      let tipText =
+        item.tokens > 0
+          ? `${dateLabel} · 已用 ${statsFormatCompact(item.tokens)} tokens`
+          : `${dateLabel} · 无记录`;
+      if (item.pricedTokens > 0) tipText += ` · 约 ${statsFormatUsd(item.cost)}`;
       cell.dataset.tip = tipText;
-      cell.setAttribute('aria-label', cell.dataset.tip);
+      cell.setAttribute('aria-label', tipText);
+      cell._heatMeta = {
+        day: item.day,
+        dateLabel,
+        shortLabel: `${item.date.getMonth() + 1}月${item.date.getDate()}日`,
+        weekdayFull: HEATMAP_WEEKDAY_FULL[item.row],
+        tokens: item.tokens,
+        cost: item.cost,
+        pricedTokens: item.pricedTokens,
+        ratio,
+        avgActive,
+        weekdayAvg: weekdayAvgs[item.row],
+        weekdayRank: weekdayRanks[item.row],
+        weekAvg: weekAvgs[item.col],
+        weekRank: weekRanks[item.col],
+        activeWeekCount,
+        overallRank: overallRankMap.get(item.day) || 0,
+        activeDayCount: activeItems.length,
+      };
       grid.appendChild(cell);
+      cellNodes.push(cell);
     }
-    grid.setAttribute('aria-label', '近 30 周 Token 使用热力图');
+
+    const xAxis = statsEl('div', 'kw-stat-heat-x');
+    xAxis.setAttribute('aria-hidden', 'true');
+    monthMarkers.forEach((marker, idx) => {
+      const lab = statsEl('span', 'kw-stat-heat-xlab', marker.label);
+      lab.dataset.col = String(marker.col);
+      lab.dataset.monthIdx = String(idx);
+      if (idx === peakMonthIdx) lab.classList.add('is-peak');
+      lab.style.left = `${((marker.col / STATS_HEAT_WEEKS) * 100).toFixed(2)}%`;
+      xAxis.appendChild(lab);
+    });
+
+    mainCol.append(grid, xAxis);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'kw-stat-heat-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    stage.append(yAxis, mainCol, canvas);
+    box.appendChild(stage);
+
+    const foot = statsEl('div', 'kw-stat-heat-foot');
+    const legend = statsEl('div', 'kw-stat-heat-legend');
+    legend.append(
+      statsEl('span', 'kw-stat-heat-legend-min', '0'),
+      statsEl('span', 'kw-stat-heat-legend-bar'),
+      statsEl('span', 'kw-stat-heat-legend-max', maxDay > 0 ? statsFormatCompact(maxDay) : '峰值')
+    );
+
+    const themeTagEl = statsEl('span', 'kw-stat-heat-theme-tag', theme.label);
+    themeTagEl.title = '可在 设置 → 壁纸 → 统计页面 切换热力图渐变配色';
+    foot.append(legend, themeTagEl);
+    box.appendChild(foot);
+
+    box._heatData = {
+      stage,
+      grid,
+      canvas,
+      cells: cellNodes,
+      peakValEl,
+      themeTagEl,
+      finalPeakText,
+      hasData: activeItems.length > 0,
+      peakRow: peakItem ? peakItem.row : -1,
+      peakMonthIdx,
+    };
+
     bindStatsHeatmapHover(grid);
-    return grid;
+
+    const sweepSig = `${statsUi ? statsUi.project : 'all'}|${statsUi && statsUi.includeHistory ? 1 : 0}|${activeItems.length}|${maxDay}`;
+    if (
+      statsUi &&
+      !statsToggleAnim &&
+      statsUi.heatSweepSig !== '__defer__' &&
+      statsUi.heatSweepSig !== sweepSig
+    ) {
+      statsUi.heatSweepSig = sweepSig;
+      scheduleStatsHeatReveal(box);
+    } else if (statsUi && statsUi.heatSweepSig === '__defer__') {
+      statsUi.heatSweepSig = sweepSig;
+      for (const cell of cellNodes) {
+        cell.style.opacity = '0';
+        cell.style.transform = 'scale(0.84)';
+      }
+      peakValEl.classList.add('is-ticking');
+      peakValEl.textContent = activeItems.length > 0 ? '--/-- · —' : '—';
+    }
+
+    return box;
   }
 
   function buildStatsDailyBars(view, range) {
@@ -5016,6 +6562,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     chart.dataset.range = range;
     chart.dataset.layout = 'bars';
     chart.style.setProperty('--kw-bar-cols', String(count));
+    applyHeatThemeVars(chart, state.heatmapTheme);
     chart.setAttribute('role', 'img');
     chart.setAttribute(
       'aria-label',
@@ -6385,8 +7932,10 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   function renderStatsBody() {
     if (!statsUi || !statsUi.els) return;
     cancelStatsRangeAnimation(true);
+    cancelStatsHeatSweep(true);
     hideStatsHeatTip();
     closeStatsDayPop();
+    applyHeatThemeVars(statsUi.els.card, state.heatmapTheme);
     statsUi.countdowns = [];
     statsUi.selectEl = null;
     statsUi.menuEl = null;
@@ -6438,6 +7987,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
         if (!statsUi || statsUi.tab === value) return;
         statsUi.projectMenuOpen = false;
         statsUi.tab = value;
+        if (value === 'overview') statsUi.heatSweepSig = '';
         renderStatsBody();
       }
     );
@@ -6459,9 +8009,12 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
 
   function unmountStatsPanel() {
     cancelStatsRangeAnimation(true);
+    cancelStatsHeatSweep(true);
     hideStatsHeatTip();
     closeStatsDayPop();
     cancelStatsToggleAnimation();
+    statsWasUnmounted = true;
+    statsLastComposer = null;
     if (statsUi) {
       closeStatsMenu();
       statsUi.projectMenuOpen = false;
@@ -6504,6 +8057,9 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       wrap.insertBefore(statsShell, before && before.parentElement === wrap ? before : null);
       reattached = true;
     }
+    const enteringHome = statsWasUnmounted || reattached || composer !== statsLastComposer;
+    statsWasUnmounted = false;
+    statsLastComposer = composer;
     wrap.classList.add('kw-stats-on');
     for (const other of document.querySelectorAll('.content-wrap.kw-stats-on')) {
       if (other !== wrap) other.classList.remove('kw-stats-on');
@@ -6529,6 +8085,15 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     applyStatsWidth();
     if (!statsUi.data && !statsUi.dataLoading) loadStatsData(false);
     else if (statsUi.data && Date.now() - statsUi.dataAt > 24_000) loadStatsData(true);
+    if (enteringHome && statsUi.tab === 'overview' && statsUi.range === 'all') {
+      const box = card.querySelector('.kw-stat-heat-box');
+      if (box && box._heatData) {
+        resetHeatBoxCells(box);
+        scheduleStatsHeatReveal(box);
+      } else {
+        statsUi.heatSweepSig = '';
+      }
+    }
     if (reattached && statsUi.tab === 'models') scheduleStatsChartDraw();
     if (reattached && statsUi.tab === 'overview' && statsUi.expanded) statsQueueQuotaLoad();
   }
@@ -6557,6 +8122,15 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
           throw new Error('统计文件格式无效');
         }
         if (statsUi) {
+          const prevData = statsUi.data;
+          const unchanged = Boolean(
+            prevData &&
+              data.generatedAt &&
+              prevData.generatedAt === data.generatedAt &&
+              Array.isArray(prevData.sessions) &&
+              Array.isArray(data.sessions) &&
+              prevData.sessions.length === data.sessions.length
+          );
           statsUi.data = data;
           statsUi.dataAt = Date.now();
           statsUi.dataLoading = false;
@@ -6567,7 +8141,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
           ) {
             statsUi.project = 'all';
           }
-          if (statsUi.els && statsUi.tab !== 'quota') requestStatsBodyRender();
+          if (!unchanged && statsUi.els && statsUi.tab !== 'quota') requestStatsBodyRender();
         }
         return data;
       } catch (err) {
@@ -6675,12 +8249,16 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       apply,
       refresh: refreshConfig,
       refreshStats: () => loadStatsData(true),
+      setHeatmapTheme: (id) => selectStatsHeatTheme(id, { animate: true }),
       destroy,
       get state() {
         return state;
       },
       get config() {
         return config;
+      },
+      get heatmapThemes() {
+        return HEATMAP_THEMES;
       },
       get statsData() {
         return statsUi ? statsUi.data : null;
@@ -6699,10 +8277,16 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     window.removeEventListener('resize', onStatsViewportChange);
     window.removeEventListener('resize', scheduleStatsMount);
     document.removeEventListener('scroll', onStatsDocumentScroll, true);
+    cancelStatsHeatSweep(true);
     closeStatsDayPop();
+    clearStatsHeatHover();
     if (statsHeatTipEl) {
       statsHeatTipEl.remove();
       statsHeatTipEl = null;
+    }
+    if (statsHeatCardEl) {
+      statsHeatCardEl.remove();
+      statsHeatCardEl = null;
     }
     clearTimeout(enforceTimer);
     enforceTimer = 0;
