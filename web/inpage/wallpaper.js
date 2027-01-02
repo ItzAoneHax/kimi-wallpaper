@@ -29,9 +29,13 @@
   const SETTINGS_STYLE_ID = 'kimi-wallpaper-settings-style';
   const SETTINGS_SURFACE_SELECTOR = '.settings-dialog, .settings-tab-list';
   const FADE_LIST_SELECTOR = '.sm-picker__models';
-  const BAND_SCROLL_SELECTOR = '.settings-region .body';
-  const BAND_TOP_SELECTOR = '.re-page-head, .pf-head-sticky, .ap-top';
-  const BAND_FOOT_SELECTOR = '.re-foot, .pf-foot, .ap-foot';
+  // 1.9.0 renamed the settings scroll container from .settings-region .body to
+  // the dialog grid's direct .sd > .body child; keep both so older clients work.
+  const SETTINGS_BODY_SELECTOR = '.settings-region .body, .sd > .body';
+  const BAND_SCROLL_SELECTOR = SETTINGS_BODY_SELECTOR;
+  const BAND_TOP_SELECTOR =
+    '.settings-subpage-head-sticky, .re-page-head, .pf-head-sticky, .ap-top';
+  const BAND_FOOT_SELECTOR = '.provider-form__foot, .re-foot, .pf-foot, .ap-foot';
   const BAND_POP_CLASS = 'kw-band-pop';
   const BAND_ROW_GAP = 12;
   // Popover UA styles (border, padding, color, overflow) would change the
@@ -57,7 +61,7 @@
     'border-left-color',
   ];
   const REFRESH_MS = 30_000;
-  const WALLPAPER_BUILD = '2026-12-26.2';
+  const WALLPAPER_BUILD = '2027-01-02.2';
   const STATS_PANEL_ID = 'kimi-wallpaper-stats';
   const STATS_URL = new URL('stats.json', ASSET_BASE).href;
   const STATS_CREDENTIAL_KEY = 'kimi-web.server-credential';
@@ -319,7 +323,8 @@ html.kimi-wallpaper-on .changes-pane,
 html.kimi-wallpaper-on .session-admin,
 html.kimi-wallpaper-on .bp,
 html.kimi-wallpaper-on .cp,
-html.kimi-wallpaper-on .sc {
+html.kimi-wallpaper-on .sc,
+html.kimi-wallpaper-on .ext-fixed {
   background: transparent !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -368,6 +373,7 @@ html.kimi-wallpaper-on .panel-add-menu,
 html.kimi-wallpaper-on .workspace-hover-card,
 html.kimi-wallpaper-on .add-menu,
 html.kimi-wallpaper-on .ui-menu,
+html.kimi-wallpaper-on .ctx-card,
 html.kimi-wallpaper-on .ui-select__menu,
 html.kimi-wallpaper-on .mention-menu:not(.is-sheet),
 html.kimi-wallpaper-on .slash-menu:not(.is-sheet),
@@ -384,10 +390,15 @@ html.kimi-wallpaper-on .ui-dialog--grouped {
   backdrop-filter: blur(28px) saturate(1.2) !important;
   -webkit-backdrop-filter: blur(28px) saturate(1.2) !important;
 }
+/* 1.9.0 flattened the settings pages (no more .settings-group cards inside the
+   dialog), so the dialog glass is the only surface left and the old hard-coded
+   52% tint + 28px blur swallowed dark wallpapers into a solid block. Reuse the
+   panel surface variables so 面板透明度 drives it, and keep the blur light so
+   the wallpaper stays visible behind the content. */
 html.kimi-wallpaper-on .settings-dialog {
-  background: color-mix(in srgb, var(--color-bg, #121212) 52%, transparent) !important;
-  backdrop-filter: blur(28px) saturate(1.15) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(1.15) !important;
+  background: var(--kw-surface, rgba(18, 18, 18, 0.55)) !important;
+  backdrop-filter: blur(12px) saturate(1.15) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.15) !important;
 }
 /* 1.6.0 renders the font preview inside the appearance page as an opaque
    window; it sits on top of the settings glass and paints over the wallpaper. */
@@ -405,6 +416,8 @@ html.kimi-wallpaper-on .ui-dialog__foot {
    container and paint them with the opaque theme background. Left alone they
    cut the wallpaper into black strips, so they get the same glass surface as
    the dialog chrome and no shadow. */
+html.kimi-wallpaper-on .settings-subpage-head-sticky,
+html.kimi-wallpaper-on .provider-form__foot,
 html.kimi-wallpaper-on .re-page-head,
 html.kimi-wallpaper-on .pf-head-sticky,
 html.kimi-wallpaper-on .ap-top,
@@ -430,7 +443,8 @@ html.kimi-wallpaper-on .kw-band-pop {
 /* Rows fade to transparent at whichever end still has content beyond it, the
    way .chat-scroll fades the chat, so the wallpaper shows through instead of a
    dark strip. Only the promoted scroll container is masked. */
-html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'] {
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'],
+html.kimi-wallpaper-on .sd > .body[data-kw-band-pop='1'] {
   -webkit-mask-image: none;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-size: 100% 100%;
@@ -438,15 +452,18 @@ html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'] {
   mask-repeat: no-repeat;
   mask-size: 100% 100%;
 }
-html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='top'] {
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'],
+html.kimi-wallpaper-on .sd > .body[data-kw-band-pop='1'][data-kw-band='top'] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 100%);
   mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 100%);
 }
-html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='bottom'] {
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'],
+html.kimi-wallpaper-on .sd > .body[data-kw-band-pop='1'][data-kw-band='bottom'] {
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
 }
-html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'][data-kw-band='both'] {
+html.kimi-wallpaper-on .settings-region .body[data-kw-band-pop='1'],
+html.kimi-wallpaper-on .sd > .body[data-kw-band-pop='1'][data-kw-band='both'] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, transparent var(--kw-band-top, 0px), #000 calc(var(--kw-band-top, 0px) + 32px), #000 calc(100% - var(--kw-band-bottom, 0px) - 32px), transparent calc(100% - var(--kw-band-bottom, 0px)), transparent 100%);
 }
@@ -766,7 +783,42 @@ html:not(.kimi-wallpaper-on) .kw-stat-card {
   gap: 6px 8px;
   min-height: 28px;
 }
-.kw-stat-tabs.ui-seg {
+/* The stats panel used to reuse the settings dialog's .ui-seg markup. Kimi Code
+   scopes those host styles with a per-build data-v hash, and the empty home
+   screen has no host .ui-seg to sniff the current hash from, so reused buttons
+   fell back to native <button> chrome after a client update. Build and style
+   the stats segmented controls here instead of borrowing host classes. */
+.kw-stat-seg {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.kw-stat-seg__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text, #ffffff);
+  font: inherit;
+  font-weight: var(--weight-regular, 400);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.kw-stat-seg__item:hover {
+  background: color-mix(in srgb, var(--color-text, #ffffff) 7%, transparent);
+}
+.kw-stat-seg__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #1783ff) 45%, transparent);
+}
+.kw-stat-tabs.kw-stat-seg {
   flex: 0 1 auto;
   width: auto;
   max-width: 100%;
@@ -778,19 +830,19 @@ html:not(.kimi-wallpaper-on) .kw-stat-card {
   backdrop-filter: blur(14px) saturate(1.15);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
 }
-.kw-stat-tabs.ui-seg .ui-seg__item {
+.kw-stat-tabs.kw-stat-seg .kw-stat-seg__item {
   flex: 0 0 auto;
   height: 24px;
   padding: 0 10px;
   font-size: 12px;
   border-radius: 7px;
 }
-.kw-stat-tabs.ui-seg .ui-seg__item.is-on {
+.kw-stat-tabs.kw-stat-seg .kw-stat-seg__item.is-on {
   color: var(--color-text, #ffffff);
   background: color-mix(in srgb, var(--color-surface-raised, #292929) 72%, transparent);
   box-shadow: inset 0 0 0 1px var(--kw-stat-soft-line);
 }
-html.kimi-wallpaper-on .kw-stat-tabs.ui-seg .ui-seg__item.is-on {
+html.kimi-wallpaper-on .kw-stat-tabs.kw-stat-seg .kw-stat-seg__item.is-on {
   background: var(--kw-active-surface, rgba(41, 41, 41, 0.4)) !important;
   box-shadow: inset 0 0 0 1px var(--kw-card-border, rgba(255, 255, 255, 0.18)), inset 0 0 14px rgba(255, 255, 255, 0.05) !important;
 }
@@ -1001,7 +1053,7 @@ html.kimi-wallpaper-on .kw-stat-tabs.ui-seg .ui-seg__item.is-on {
   background: color-mix(in srgb, var(--color-text, #ffffff) 9%, transparent);
   border-color: color-mix(in srgb, var(--color-text, #ffffff) 20%, transparent);
 }
-.kw-stat-range.ui-seg {
+.kw-stat-range.kw-stat-seg {
   flex: none;
   width: auto;
   height: 28px;
@@ -1011,19 +1063,19 @@ html.kimi-wallpaper-on .kw-stat-tabs.ui-seg .ui-seg__item.is-on {
   background: color-mix(in srgb, var(--color-text, #ffffff) 4%, transparent);
   border: 1px solid var(--kw-stat-soft-line);
 }
-.kw-stat-range.ui-seg .ui-seg__item {
+.kw-stat-range.kw-stat-seg .kw-stat-seg__item {
   flex: 0 0 auto;
   height: 22px;
   padding: 0 8px;
   font-size: 11.5px;
   border-radius: 6px;
 }
-.kw-stat-range.ui-seg .ui-seg__item.is-on {
+.kw-stat-range.kw-stat-seg .kw-stat-seg__item.is-on {
   color: var(--color-text, #ffffff);
   background: color-mix(in srgb, var(--color-text, #ffffff) 12%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text, #ffffff) 12%, transparent);
 }
-html.kimi-wallpaper-on .kw-stat-range.ui-seg .ui-seg__item.is-on {
+html.kimi-wallpaper-on .kw-stat-range.kw-stat-seg .kw-stat-seg__item.is-on {
   background: var(--kw-active-surface, rgba(41, 41, 41, 0.4)) !important;
   box-shadow: inset 0 0 0 1px var(--kw-card-border, rgba(255, 255, 255, 0.18)) !important;
 }
@@ -2444,9 +2496,61 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
 #kimi-wallpaper-settings.kws-on {
   display: block !important;
 }
+/* The panel borrows Kimi Code's settings row/section classes, but 1.9.0
+   rewrote those templates and no longer ships styles for them, so the layout
+   is declared here instead of depending on the client's scoped CSS. */
+#kimi-wallpaper-settings {
+  font-family: var(--font-ui, inherit);
+}
+#kimi-wallpaper-settings .sec + .sec {
+  margin-top: 28px;
+}
+#kimi-wallpaper-settings .sec-title {
+  margin: 0 0 8px;
+  color: var(--color-text, #fff);
+  font-size: var(--text-lg, 18px);
+  font-weight: 500;
+  line-height: 24px;
+}
+#kimi-wallpaper-settings .settings-group {
+  overflow: hidden;
+  border-radius: var(--radius-xl, 16px);
+}
+#kimi-wallpaper-settings .row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 42px;
+  padding: 11px 16px;
+  box-sizing: border-box;
+}
+#kimi-wallpaper-settings .row + .row {
+  border-top: 1px solid var(--color-separator, rgba(255, 255, 255, 0.08));
+}
+#kimi-wallpaper-settings .rlabel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text, #fff);
+  font-size: var(--text-base, 14px);
+  line-height: 20px;
+}
+#kimi-wallpaper-settings .rlabel > .hint {
+  display: block;
+  color: var(--color-text-faint, #888);
+  font-size: var(--text-xs, 12px);
+  line-height: 16px;
+}
+#kimi-wallpaper-settings .row > .ui-seg,
+#kimi-wallpaper-settings .row > .ui-switch {
+  flex: none;
+}
 .settings-region .body:has(> #kimi-wallpaper-settings.kws-on) > .panel:not(#kimi-wallpaper-settings),
 .settings-region .body:has(> #kimi-wallpaper-settings.kws-on) > .settings-subpage,
-.settings-dialog:has(#kimi-wallpaper-settings.kws-on) .settings-subpage {
+.settings-dialog:has(#kimi-wallpaper-settings.kws-on) .settings-subpage,
+.sd > .body:has(> #kimi-wallpaper-settings.kws-on) > :not(#kimi-wallpaper-settings) {
   display: none !important;
 }
 #kimi-wallpaper-settings .kws-presets {
@@ -3450,7 +3554,7 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
       return;
     }
     const list = dialog.querySelector('.settings-tab-list');
-    const body = dialog.querySelector('.settings-region .body');
+    const body = dialog.querySelector(SETTINGS_BODY_SELECTOR);
     if (!list) return;
     if (dialog !== settingsDialog) {
       resetSettingsUi();
@@ -3742,6 +3846,13 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     return node && node.getClientRects().length ? node : null;
   }
 
+  function firstVisibleBand(root, selector) {
+    for (const node of root.querySelectorAll(selector)) {
+      if (node.getClientRects().length) return node;
+    }
+    return null;
+  }
+
   function demoteBand(band, saved) {
     band.classList.remove(BAND_POP_CLASS);
     band.removeAttribute('popover');
@@ -3847,8 +3958,8 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
     // A page switch or a hidden band leaves stale promotions and padding.
     if (bandRecords.some((record) => !visibleBand(record.band))) teardownBandPopovers();
     for (const body of bodies) {
-      let top = visibleBand(body.querySelector(BAND_TOP_SELECTOR));
-      let foot = visibleBand(body.querySelector(BAND_FOOT_SELECTOR));
+      let top = firstVisibleBand(body, BAND_TOP_SELECTOR);
+      let foot = firstVisibleBand(body, BAND_FOOT_SELECTOR);
       const box = body.getBoundingClientRect();
       if ((!top && !foot) || !box.width || !box.height || body.querySelector(':scope > #kimi-wallpaper-settings.kws-on')) {
         clearBandBody(body);
@@ -4441,17 +4552,23 @@ html:not(.kimi-wallpaper-on) .kw-stat-day-pop {
   }
 
   function statsSegmented(className, options, active, onPick) {
-    const scopes = resolveScopes();
-    const built = settingsSeg(scopes, options, onPick);
-    if (className) {
-      for (const name of className.split(/\s+/)) if (name) built.seg.classList.add(name);
-    }
-    for (const item of built.items) {
-      const on = item.dataset.value === active;
+    const seg = statsEl('div', className ? `kw-stat-seg ${className}` : 'kw-stat-seg');
+    seg.setAttribute('role', 'tablist');
+    const items = [];
+    for (const option of options) {
+      const item = statsEl('button', 'kw-stat-seg__item');
+      item.type = 'button';
+      item.dataset.value = option.value;
+      item.setAttribute('role', 'tab');
+      const on = option.value === active;
       item.classList.toggle('is-on', on);
       item.setAttribute('aria-selected', String(on));
+      item.textContent = option.label;
+      item.addEventListener('click', () => onPick(option.value));
+      seg.appendChild(item);
+      items.push(item);
     }
-    return built;
+    return { seg, items };
   }
 
   function restoreStatsHeatAxis(box) {
